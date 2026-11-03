@@ -292,16 +292,25 @@
                                 >
                               {{ end }}
                             </td>
+                            {{/* Ports and status are free text from the runtime (two
+                              port mappings, "Up About a minute (health: starting)"):
+                              they wrap, one mapping per line, so the table never
+                              outgrows its card at the tablet/desktop widths. A
+                              scrolling table clips the row tooltips (the wrapper
+                              only drops its y-clip when the table fits, see
+                              fitTableWrappers in console.js) */}}
                             <td
-                              class="font-mono text-xs text-base-content/70 hidden lg:table-cell whitespace-nowrap">
+                              class="font-mono text-xs text-base-content/70 hidden lg:table-cell">
                               {{ if .ports }}
-                                {{ .ports }}
+                                {{ range splitList ", " .ports }}
+                                  <span class="block whitespace-nowrap">{{ . }}</span>
+                                {{ end }}
                               {{ else }}
                                 -
                               {{ end }}
                             </td>
                             <td
-                              class="text-xs text-base-content/70 hidden xl:table-cell whitespace-nowrap">
+                              class="text-xs text-base-content/70 hidden xl:table-cell">
                               {{ .status }}
                             </td>
                             <td class="text-right whitespace-nowrap">
