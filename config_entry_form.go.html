@@ -93,6 +93,19 @@
                     {{ .Data.Meta.name_help }}
                   </p>
                 {{ end }}
+                {{ if .Data.IdpUrls }}
+                  {{/* The settings to register at the identity provider, from
+                    security.callback_url and the entry name (a pattern until
+                    the name is known) */}}
+                  <div class="text-xs text-base-content/70 mt-2 space-y-1" data-idp-urls>
+                    <p>Register at the identity provider:</p>
+                    {{ range .Data.IdpUrls }}
+                      <p class="break-all" data-idp-url="{{ .key }}">
+                        {{ .label }}: <span class="font-mono">{{ .url }}</span>
+                      </p>
+                    {{ end }}
+                  </div>
+                {{ end }}
               </div>
 
               {{ if .Data.Meta.kv }}

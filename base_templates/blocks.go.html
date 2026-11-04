@@ -1736,7 +1736,7 @@
         {{ end }}
         <span>
           <span class="font-medium">{{ .label }}</span>
-          <span class="text-xs text-base-content/70 {{ if and (eq .key "external_url") .ok }}font-mono{{ end }} break-all">- {{ .detail }}</span>
+          <span class="text-xs text-base-content/70 {{ if .mono }}font-mono{{ end }} break-all">- {{ .detail }}</span>
         </span>
       </li>
     {{ end }}

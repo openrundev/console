@@ -2939,6 +2939,10 @@ CONFIG_PAGES = [
         "title": "Authentication",
         "desc": "login providers and the default app authentication",
         "entry_sections": ["auth", "saml"],
+        # The static settings a provider entry needs (auth_prereq_checks),
+        # shown before the entry tables so a missing one is not discovered
+        # on save
+        "checks": "auth",
         "settings": [
             {"section": "security", "key": "app_default_auth_type",
              "label": "Default app auth", "kind": "select", "options": "auths",
@@ -2957,9 +2961,10 @@ CONFIG_PAGES = [
         # overrides under Additional settings
         "settings": [
             {"section": "api", "key": "external_url", "label": "External URL",
-             "help": "canonical https origin (https://host[:port]) for API tokens and the OAuth metadata; " +
-                     "defaults to security.callback_url. Required by an enabled surface, along with an HTTPS " +
-                     "listener (or security.trusted_proxies) and RBAC enforcement"},
+             "help": "canonical https origin (https://host[:port]) for API tokens and the OAuth metadata, " +
+                     "settable here. If not set, the static security.callback_url from openrun.toml applies, else " +
+                     "the HTTPS listener on the default domain. Required by an enabled surface, along with an " +
+                     "HTTPS listener (or security.trusted_proxies) and RBAC enforcement"},
             {"section": "api", "key": "access_token_ttl", "label": "Access token TTL", "advanced": True,
              "help": "OAuth access token lifetime (Go duration, default 1h)"},
             {"section": "api", "key": "refresh_token_ttl", "label": "Refresh token TTL", "advanced": True,
@@ -3506,6 +3511,19 @@ def config_page_data(req, page):
             "rows": rows,
         })
 
+    # The static prerequisites of the page's entries and the callback origin
+    # the per-entry IdP settings are built from, from server_info
+    data["Checks"] = []
+    callback_url = ""
+    if meta.get("checks") == "auth":
+        ret = openrun.server_info()
+        if ret.error:
+            data["Error"] = ret.error
+            return data
+        api = ret.value.get("api") or {}
+        data["Checks"] = auth_prereq_checks(api)
+        callback_url = api.get("callback_url") or ""
+
     if meta["entry_sections"]:
         entries = openrun.get_config_entries(meta["entry_sections"])
         if entries.error:
@@ -3525,6 +3543,7 @@ def config_page_data(req, page):
                     "source": entry["source"],
                     "overrides": overrides,
                     "summary": entry_summary(section_meta, entry["values"]),
+                    "idp_urls": idp_urls(section, entry["name"], callback_url),
                 })
             data["Sections"].append({
                 "section": section,
@@ -3827,12 +3846,18 @@ def config_entry_form_data(req, meta, name, values, is_edit, source, error):
                 field_options[field["name"]] = field["options_list"]
             else:
                 field_options[field["name"]] = config_setting_options(field.get("options") or "")
+    idp = []
+    if meta["section"] in ("auth", "saml"):
+        info = openrun.server_info()
+        callback = (info.value.get("api") or {}).get("callback_url") if not info.error else ""
+        idp = idp_urls(meta["section"], name or "<name>", callback or "")
     return {
         "Title": "Configuration",
         "Nav": "config",
         "Meta": meta,
         "Name": name,
         "Values": values,
+        "IdpUrls": idp,
         "IsEdit": is_edit,
         "Source": source,
         "Error": error,
@@ -5576,12 +5601,52 @@ def api_surface_checks(api):
          "label": "HTTPS listener or a trusted TLS proxy",
          "detail": ("HTTPS listener on" if api.get("https_listener") else "security.trusted_proxies set") if transport_ok else
                    "https.port is -1 and security.trusted_proxies is empty (static config, restart)"},
-        {"key": "external_url", "ok": bool(api.get("external_url")),
+        {"key": "external_url", "ok": bool(api.get("external_url")), "mono": bool(api.get("external_url")),
          "label": "External URL",
          "detail": api.get("external_url") or
-                   "set api.external_url (or security.callback_url) to the https origin clients use, " +
-                   "or turn on the HTTPS listener so https://<default domain>:<port> applies"},
+                   "set api.external_url to the https origin clients use (the static security.callback_url " +
+                   "in openrun.toml applies when it is unset), or turn on the HTTPS listener so " +
+                   "https://<default domain>:<port> applies"},
     ]
+
+
+def auth_prereq_checks(api):
+    # What an OAuth/OIDC/SAML entry needs from the static config, rendered
+    # with surface_checks on the Authentication page: the callback origin
+    # the providers redirect to (the providers refuse to register without
+    # it) and the auth callback domain serving the login and consent pages
+    callback = api.get("callback_url") or ""
+    auth_domain = api.get("auth_callback_domain") or ""
+    return [
+        {"key": "callback_url", "ok": bool(callback), "mono": bool(callback),
+         "label": "Callback URL",
+         "detail": callback or
+                   "static config: set security.callback_url in openrun.toml to the https origin the " +
+                   "identity providers redirect to (https://host[:port]) and restart; OAuth/OIDC/SAML " +
+                   "entries cannot be enabled without it"},
+        {"key": "auth_domain", "ok": bool(auth_domain), "mono": bool(auth_domain),
+         "label": "Auth callback domain",
+         "detail": auth_domain or
+                   "static config: security.auth_callback_domain does not resolve (empty, or the \"auth.\" " +
+                   "prefix with no system.default_domain); the login page and the remote API logins " +
+                   "through these providers are off"},
+    ]
+
+
+def idp_urls(section, name, callback_url):
+    # The settings to register at the identity provider for an auth or saml
+    # entry, built from security.callback_url and the entry name exactly as
+    # the server registers them. With no callback url the placeholder keeps
+    # the paths readable; the prerequisites check says what to set
+    base = callback_url or "<callback_url>"
+    if section == "auth":
+        return [{"key": "redirect", "label": "Redirect URI",
+                 "url": base + "/_openrun/auth/" + name + "/callback"}]
+    if section == "saml":
+        sso = base + "/_openrun/sso/saml_" + name
+        return [{"key": "acs", "label": "Single sign-on URL (ACS)", "url": sso + "/acs"},
+                {"key": "entity", "label": "Audience URI (SP entity ID)", "url": sso + "/metadata"}]
+    return []
 
 
 def api_surface_toggle(surface, name, enable, page_data):
