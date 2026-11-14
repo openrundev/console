@@ -66,7 +66,9 @@ tr:focus-within [class*="group-hover:opacity-100"] {
 @media (hover: none) {
   [class*="group-hover:opacity-100"] {
     opacity: 1;
-    translate: 0 0;
+    /* none, not 0 0: any other value makes the link the containing block
+       of its fixed tooltip bar (phone layout, below) */
+    translate: none;
   }
 }
 
@@ -359,20 +361,6 @@ html[data-signin-dismissed] #signin-strip {
   max-width: 18rem;
   white-space: normal;
 }
-/* On narrow screens an 18rem bubble is wider than the space beside its
-   anchor: table badges (tooltip-left mid-screen) and row actions ran past
-   the viewport edge. Cap tighter so the bubble wraps and stays on screen;
-   dropdown menus sit hard against the screen edge and need the narrowest
-   cap (the dropdown itself is ~15rem of the 390px viewport). */
-@media (max-width: 47.9375rem) {
-  .tooltip:before {
-    max-width: 10rem;
-  }
-  .dropdown-content .tooltip:before {
-    max-width: 8rem;
-  }
-}
-
 /* Disabled buttons keep hover so their "requires <perm>" tooltip shows:
    daisyui sets pointer-events:none on disabled buttons, which suppressed
    the permission tooltips entirely (native titles included, a long
@@ -536,6 +524,69 @@ builder-chat .bc-tool-title {
 .ov-tile:focus-within {
   z-index: 10;
 }
+/* Phone layout: tooltips show as a hint bar at the bottom of the screen.
+   Below 48rem there is no room for a bubble beside its host: a left/right
+   bubble on a table's edge columns ran past the viewport, and the tables'
+   own scroll boxes (overflow-x: auto there) cut top/bottom bubbles on the
+   first and last rows. A fixed box is neither clipped by a scroll box nor
+   placed relative to the host, so every tooltip is readable whatever its
+   tooltip-* side; the arrow is dropped with the placement. The in-flight
+   spinner shares ::before with the bubble and must stay in the button.
+   A transformed ancestor would become the bar's containing block, so the
+   bubble hides while its host button is pressed (active:scale-95) */
+@media (max-width: 47.9375rem) {
+  .tooltip:is(:hover, .tooltip-open, :focus-visible, :has(:focus-visible)) > .tooltip-content,
+  .tooltip[data-tip]:is(:hover, .tooltip-open, :focus-visible, :has(:focus-visible)):not([hx-disable][disabled])::before {
+    position: fixed;
+    /* above the sign-in strip while it shows (console.js publishes its
+       height): the strip is fixed at the bottom at a higher z-index than
+       a bubble can reach from inside its host's stacking context */
+    inset: auto 0.75rem calc(0.75rem + var(--signin-strip-h, 0px) + env(safe-area-inset-bottom, 0px)) 0.75rem;
+    width: fit-content;
+    max-width: calc(100vw - 1.5rem);
+    margin-inline: auto;
+    transform: none;
+    z-index: 60;
+    /* detached from its host the bar needs its own edge: the neutral
+       bubble color is close to the dark theme's page color */
+    padding: 0.5rem 0.75rem;
+    outline: 1px solid color-mix(in oklab, var(--color-neutral-content) 30%, transparent);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  }
+  .tooltip:is(:hover, .tooltip-open, :focus-visible, :has(:focus-visible))::after {
+    display: none;
+  }
+  .tooltip[data-tip]:active:not([hx-disable][disabled])::before {
+    opacity: 0;
+  }
+  /* daisyui keeps scale: 100% on an open dropdown panel (its open
+     animation), which made the panel the containing block: the bar of a
+     menu item's tooltip covered the last items of the menu */
+  .dropdown .dropdown-content {
+    scale: none;
+    translate: none;
+  }
+  /* The hover-revealed row links (apps/audit/containers ↗) slide in with
+     a translate, on the tooltip host itself */
+  .tooltip[class*="translate-x"] {
+    translate: none;
+  }
+  /* Menu items ease 2px toward the content on hover (style.css), on the
+     tooltip host itself in the dropdown menus: the bar of Actions > Edit
+     was placed inside the menu item */
+  .menu li:not(.menu-disabled) > .tooltip:hover:not(.menu-active) {
+    translate: none;
+  }
+  /* daisyui leaves scale: 1, translate: 0 0 and will-change: transform on
+     an open dialog's box (its open animation): tooltips in a dialog were placed against the
+     box, not the screen */
+  .modal .modal-box {
+    scale: none;
+    translate: none;
+    will-change: auto;
+  }
+}
+
 /* THE STACKING INVARIANT, sibling flavor, generalized: a tooltip bubble
    from a host in static flow paints UNDER any later positioned sibling at
    z auto - daisyui .card is position:relative, so a tooltip-bottom bubble

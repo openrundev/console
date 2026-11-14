@@ -640,7 +640,32 @@ function toggleNavDrawer(btn) {
 function dismissSigninStrip() {
 	document.documentElement.setAttribute('data-signin-dismissed', '');
 	try { sessionStorage.setItem('signin-strip-dismissed', '1'); } catch (e) { /* storage may be unavailable */ }
+	syncSigninStripHeight();
 }
+
+// The phone tooltip hint bar (accessibility.css) sits at the bottom of the
+// screen, where the sign-in strip is: publish the strip's current height
+// (0 when dismissed or not shown) so the bar is placed above it. A tooltip
+// cannot be stacked over the strip instead - the bubble is a pseudo element
+// inside its host's stacking context
+function syncSigninStripHeight() {
+	const strip = document.getElementById('signin-strip');
+	const height = strip ? strip.offsetHeight : 0;
+	document.documentElement.style.setProperty('--signin-strip-h', height + 'px');
+}
+document.addEventListener('DOMContentLoaded', () => {
+	const strip = document.getElementById('signin-strip');
+	if (!strip) {
+		return;
+	}
+	syncSigninStripHeight();
+	if (window.ResizeObserver) {
+		// Also fires when the strip is hidden (dismissed, or lg and wider)
+		new ResizeObserver(syncSigninStripHeight).observe(strip);
+	} else {
+		window.addEventListener('resize', syncSigninStripHeight);
+	}
+});
 
 // Show an error toast for failed API calls; replaces the previous message
 // and auto-dismisses

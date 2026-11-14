@@ -3503,9 +3503,6 @@
   .w-1\/2 {
     width: calc(1 / 2 * 100%);
   }
-  .w-1\/3 {
-    width: calc(1 / 3 * 100%);
-  }
   .w-2\/5 {
     width: calc(2 / 5 * 100%);
   }
@@ -3526,6 +3523,9 @@
   }
   .w-8 {
     width: calc(var(--spacing) * 8);
+  }
+  .w-11 {
+    width: calc(var(--spacing) * 11);
   }
   .w-12 {
     width: calc(var(--spacing) * 12);
@@ -3562,6 +3562,9 @@
   }
   .w-72 {
     width: calc(var(--spacing) * 72);
+  }
+  .w-\[6\.5rem\] {
+    width: 6.5rem;
   }
   .w-\[26rem\] {
     width: 26rem;
@@ -3649,6 +3652,9 @@
   }
   .basis-full {
     flex-basis: 100%;
+  }
+  .table-fixed {
+    table-layout: fixed;
   }
   .-translate-x-1 {
     --tw-translate-x: calc(var(--spacing) * -1);
