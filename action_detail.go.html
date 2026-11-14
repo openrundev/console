@@ -13,13 +13,11 @@
                 {{ template "hamburger" . }}
                 <div>
                   {{ template "page_title" (dict "Title" "Actions" "Help" .Data.HelpUrl) }}
-                  <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0">
-                      <ul>
-                        <li><a href="{{ .AppPath }}/actions">Actions</a></li>
-                        <li class="font-mono"><a href="{{ .AppPath }}/actions?query={{ .Data.Path }}">{{ .Data.Path }}</a></li>
-                        {{ if $act }}<li class="font-mono">{{ $act.tool }}</li>{{ end }}
-                      </ul>
-                    </nav>
+                  {{ $crumbTool := "" }}{{ if $act }}{{ $crumbTool = $act.tool }}{{ end }}
+                  {{ template "breadcrumbs" (dict "Items" (list
+                    (dict "Label" "Actions" "Href" (print .AppPath "/actions"))
+                    (dict "Label" .Data.Path "Href" (print .AppPath "/actions") "Key" "query" "Value" .Data.Path "Mono" true)
+                    (dict "Label" $crumbTool "Mono" true))) }}
                   <h2 class="text-xl font-semibold break-all" data-action-name>
                     {{ if $act }}{{ $act.name }}{{ else }}{{ .Data.Selector }}{{ end }}
                   </h2>

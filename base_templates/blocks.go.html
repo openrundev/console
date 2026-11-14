@@ -25,7 +25,7 @@
       sync group, and auto layout sized each table's columns from its own
       rows, so the columns did not line up from card to card. Source takes
       the remaining width */}}
-    <table class="table table-sm md:table-fixed">
+    <table class="table table-sm md:table-fixed" {{ with .Label }}aria-label="{{ . }}"{{ end }}>
       <thead>
         <tr>
           <th scope="col" class="w-8 md:w-12"><span class="sr-only">Details</span></th>
@@ -43,13 +43,7 @@
         {{ range .Apps }}
           <tr class="group hover:bg-base-200/60">
             <td class="w-8">
-              <a
-                href="{{ $root }}/apps/detail?path={{ .path }}"
-                class="btn btn-xs btn-ghost btn-square tooltip tooltip-right"
-                data-tip="Expand: {{ .name }} - view details"
-                aria-label="View details for {{ .path }}">
-                {{ template "drilldown_icon" }}
-              </a>
+              {{ template "drilldown_link" (dict "Href" (print $root "/apps/detail") "Key" "path" "Value" .path "Tip" (print "Expand: " .name " - view details") "Label" (print "View details for " .path)) }}
             </td>
             <td>
               <span class="font-mono font-medium break-all">{{ .path }}</span
@@ -187,13 +181,10 @@
                       {{ if index $perms "app:promote" }}
                         data-tip="Promote staging to prod"
                         hx-post="{{ $root }}/apps/promote"
-                        hx-disable="this" hx-vals='{"path": "{{ .path }}"}'
-                        hx-confirm="Promote staging
-                        {{ if .staging }}v{{ .staging.version }}{{ end }}
-                        to prod for {{ .path }}?" hx-target="#app-groups"
+                        hx-disable="this" hx-vals='{"path": {{ .path | toString | toJson }}}'
+                        hx-confirm="Promote staging {{ if .staging }}v{{ .staging.version }}{{ end }} to prod for {{ .path }}?" hx-target="#app-groups"
                         hx-swap="innerHTML"
-                        hx-include="#page-search, #app-filter-value,
-                        #app-tab-value" hx-indicator="#page-progress"
+                        hx-include="#page-search, #app-filter-value, #app-tab-value" hx-indicator="#page-progress"
                       {{ else }}
                         disabled data-tip="requires app:promote"
                       {{ end }}>
@@ -206,10 +197,8 @@
                       {{ if or (index $perms "app:approve") (index $perms "admin") }}
                         data-tip="Approve the requested plugin permissions"
                         hx-post="{{ $root }}/apps/approve"
-                        hx-disable="this" hx-vals='{"path": "{{ .path }}"}'
-                        hx-confirm="Approve the plugin permissions requested by
-                        {{ .path }}?" hx-target="#app-groups" hx-swap="innerHTML" hx-include="#page-search,
-                        #app-filter-value, #app-tab-value"
+                        hx-disable="this" hx-vals='{"path": {{ .path | toString | toJson }}}'
+                        hx-confirm="Approve the plugin permissions requested by {{ .path }}?" hx-target="#app-groups" hx-swap="innerHTML" hx-include="#page-search, #app-filter-value, #app-tab-value"
                         hx-indicator="#page-progress"
                       {{ else }}
                         disabled data-tip="requires the app:approve permission"
@@ -221,11 +210,7 @@
                       class="btn btn-xs btn-ghost btn-square tooltip tooltip-left"
                       aria-label="Reload {{ .path }}"
                       {{ if index $perms "app:reload" }}
-                        data-tip="{{ if .is_git }}
-                          Reload from git
-                        {{ else }}
-                          Reload from source
-                        {{ end }}"
+                        data-tip="{{ if .is_git }} Reload from git {{ else }} Reload from source {{ end }}"
                         onclick="showReloadDialog({{ .path }}, {{ .is_dev }})"
                       {{ else }}
                         disabled data-tip="requires app:reload"
@@ -239,14 +224,11 @@
                       aria-label="Delete {{ .path }}"
                       {{ if index $perms "app:delete" }}
                         data-tip="Delete app" hx-post="{{ $root }}/apps/delete"
-                        hx-disable="this" hx-vals='{"path": "{{ .path }}"}'
-                        hx-confirm="Delete {{ .path }}? This deletes the prod,
-                        staging and preview apps, plus any auto bindings with
-                        their database objects and data."
+                        hx-disable="this" hx-vals='{"path": {{ .path | toString | toJson }}}'
+                        hx-confirm="Delete {{ .path }}? This deletes the prod, staging and preview apps, plus any auto bindings with their database objects and data."
                         hx-target="#app-groups"
                         hx-swap="innerHTML"
-                        hx-include="#page-search, #app-filter-value,
-                        #app-tab-value" hx-indicator="#page-progress"
+                        hx-include="#page-search, #app-filter-value, #app-tab-value" hx-indicator="#page-progress"
                       {{ else }}
                         disabled data-tip="requires app:delete"
                       {{ end }}>
@@ -278,7 +260,7 @@
     {{ else }}
       alert-info
     {{ end }} alert-soft py-2 text-sm justify-items-start text-start">
-    <span aria-hidden="true">{{ if .Warning }}⚠{{ else }}✓{{ end }}</span>
+    {{ template "icon" (dict "Name" (or (and .Warning "alert-triangle") "check") "Class" "w-4 h-4 shrink-0") }}
     <span>{{ .Message }}</span>
     <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
       {{ if .StageUrl }}
@@ -306,7 +288,7 @@
           tooltip tooltip-top
         {{ end }}"
         {{ if index .Perms "app:promote" }}
-          hx-post="{{ .PostUrl }}" hx-vals='{"path": "{{ .Path }}"}'
+          hx-post="{{ .PostUrl }}" hx-vals='{"path": {{ .Path | toString | toJson }}}'
           {{ if .Confirm }}hx-confirm="{{ .Confirm }}"{{ end }}
           hx-target="{{ .Target }}" hx-swap="innerHTML"
           hx-disable="this" hx-indicator="#page-progress"
@@ -412,9 +394,9 @@
           {{ if .skipped_apply }}
             - no new commit, apply was skipped
           {{ else if not .changed }}
-            - {{ .total }} apps checked, everything matches the declared state
+            - {{ template "count" (dict "N" .total "One" "app") }} checked, everything matches the declared state
           {{ else }}
-            - {{ .total }} apps in scope
+            - {{ template "count" (dict "N" .total "One" "app") }} in scope
           {{ end }}
         </span>
       </div>
@@ -486,6 +468,12 @@
   </div>
 {{ end }}
 
+{{/* publish_label: the builder session Publish button text. Context: the
+  session */}}
+{{ define "publish_label" -}}
+  {{ if and .edit_app .publish_path }}Publish update{{ else if .publish_path }}Republish{{ else }}Publish{{ end }}
+{{- end }}
+
 {{/* publish_form: the builder publish dialog form. Lives in the base
   templates so a failed publish re-renders JUST the form in place
   (retarget #publish-form, outerHTML) - the dropdown stays open with the
@@ -494,11 +482,10 @@
 */}}
 {{ define "publish_form" }}
   {{ $s := .Data.Session }}
-  {{ $canPublish := index .Data.Perms "builder:publish" }}
   <form
     id="publish-form"
     class="card-body p-4 gap-3"
-    hx-post="{{ .AppPath }}/builder/detail/publish?id={{ $s.id }}"
+    hx-post="{{ .AppPath }}/builder/detail/publish?id={{ $s.id | urlquery }}"
     hx-target="#session-content"
     hx-swap="innerHTML"
     hx-disable="find button[type=submit]"
@@ -548,41 +535,34 @@
         destination mode, prefilled from the session name
       */}}
       {{ if eq .Data.PublishDestMode "subdomain" }}
-        <label class="form-control">
-          <div class="label py-1">
-            <span class="label-text text-xs">Subdomain</span>
-          </div>
-          <div class="flex items-center gap-1 min-w-0">
+        <label class="block">
+          <span class="block text-xs font-medium mb-1">Subdomain</span>
+          <span class="flex items-center gap-1 min-w-0">
             <input
               type="text"
               name="publish_input"
               required
               value="{{ or .Data.PublishInput .Data.PublishPrefill }}"
-              class="input input-bordered input-sm font-mono min-w-0 flex-1"
-              placeholder="my-app"
-              aria-label="Subdomain the app publishes at" />
+              class="input input-sm font-mono min-w-0 flex-1"
+              placeholder="my-app" />
             <span class="font-mono text-xs shrink-0"
               >.{{ .Data.PublishDestTarget }}</span
             >
-          </div>
+          </span>
           {{ if and .Data.PublishDestResolved (ne .Data.PublishDestResolved .Data.PublishDestTarget) }}
-            <div class="label py-1">
-              <span class="label-text-alt text-base-content/60">
+            <span class="block text-xs text-base-content/70 mt-1">
                 <span class="font-mono">.{{ .Data.PublishDestTarget }}</span> is
                 relative - resolves to
                 <span class="font-mono">.{{ .Data.PublishDestResolved }}</span>
                 on this server, so other instances can sync the app under their
                 own domain
               </span>
-            </div>
           {{ end }}
         </label>
       {{ else if eq .Data.PublishDestMode "path" }}
-        <label class="form-control">
-          <div class="label py-1">
-            <span class="label-text text-xs">App name</span>
-          </div>
-          <div class="flex items-center gap-1 min-w-0">
+        <label class="block">
+          <span class="block text-xs font-medium mb-1">App name</span>
+          <span class="flex items-center gap-1 min-w-0">
             <span class="font-mono text-xs shrink-0"
               >{{ .Data.PublishDestTarget }}/</span
             >
@@ -591,28 +571,24 @@
               name="publish_input"
               required
               value="{{ or .Data.PublishInput .Data.PublishPrefill }}"
-              class="input input-bordered input-sm font-mono min-w-0 flex-1"
-              placeholder="my-app"
-              aria-label="App name under the publish path prefix" />
-          </div>
+              class="input input-sm font-mono min-w-0 flex-1"
+              placeholder="my-app" />
+          </span>
         </label>
       {{ else }}
-        <label class="form-control">
-          <div class="label py-1">
-            <span class="label-text text-xs">App path</span>
-          </div>
+        <label class="block">
+          <span class="block text-xs font-medium mb-1">App path</span>
           <input
             type="text"
             name="publish_input"
             required
             value="{{ or .Data.PublishInput .Data.PublishPrefill }}"
-            class="input input-bordered input-sm font-mono"
+            class="input input-sm font-mono w-full"
             placeholder="{{ if eq .Data.PublishDestMode "glob" }}
               {{ .Data.PublishDestTarget }}
             {{ else }}
               /tools/my-app or apps.example.com:/my-app
-            {{ end }}"
-            aria-label="Publish path" />
+            {{ end }}" />
         </label>
         {{ if eq .Data.PublishDestMode "glob" }}
           <p class="text-[11px] text-base-content/60">
@@ -628,15 +604,13 @@
       {{ end }}
     {{ end }}
     {{ if eq .Data.PublishMode "git" }}
-      <label class="form-control">
-        <div class="label py-1">
-          <span class="label-text text-xs">Commit message</span>
-        </div>
+      <label class="block">
+        <span class="block text-xs font-medium mb-1">Commit message</span>
         <input
           type="text"
           name="commit_msg"
           value="{{ .Data.PublishCommitMsg }}"
-          class="input input-bordered input-sm"
+          class="input input-sm w-full"
           placeholder="Add app (built with OpenRun Builder)" />
       </label>
     {{ end }}
@@ -657,7 +631,7 @@
       <button
         type="button"
         class="btn btn-ghost btn-sm"
-        hx-post="{{ .AppPath }}/builder/detail/publish_check?id={{ $s.id }}"
+        hx-post="{{ .AppPath }}/builder/detail/publish_check?id={{ $s.id | urlquery }}"
         hx-target="#publish-check-result"
         hx-swap="innerHTML"
         hx-disable="this"
@@ -821,8 +795,8 @@
           {{ range .Rows }}
             <div
               class="diff-row {{ if eq .kind "del" }}diff-del{{ end }}"
-              {{ if eq .kind "del" }}aria-label="removed line"{{ end }}>
-              <span class="diff-ln">{{ .left_line }}</span><span class="diff-tx" {{ if eq .kind "add" }}data-spacer="true"{{ end }}>{{ .left_text }}</span>
+>
+              <span class="diff-ln">{{ if eq .kind "del" }}<span class="sr-only">removed line </span>{{ end }}{{ .left_line }}</span><span class="diff-tx" {{ if eq .kind "add" }}data-spacer="true"{{ end }}>{{ .left_text }}</span>
             </div>
           {{ end }}
         </div>
@@ -845,8 +819,8 @@
           {{ range .Rows }}
             <div
               class="diff-row {{ if eq .kind "add" }}diff-add{{ end }}"
-              {{ if eq .kind "add" }}aria-label="added line"{{ end }}>
-              <span class="diff-ln">{{ .right_line }}</span><span class="diff-tx" {{ if eq .kind "del" }}data-spacer="true"{{ end }}>{{ .right_text }}</span>
+              >
+              <span class="diff-ln">{{ if eq .kind "add" }}<span class="sr-only">added line </span>{{ end }}{{ .right_line }}</span><span class="diff-tx" {{ if eq .kind "del" }}data-spacer="true"{{ end }}>{{ .right_text }}</span>
             </div>
           {{ end }}
         </div>
@@ -926,7 +900,7 @@
           id="cmp-from"
           name="from"
           class="select select-sm w-auto min-w-0 font-mono text-xs"
-          hx-get="{{ .AppPath }}/apps/detail/compare?path={{ .Data.Path }}&tab=compare"
+          hx-get="{{ .AppPath }}/apps/detail/compare?path={{ .Data.Path | urlquery }}&tab=compare"
           hx-include="#cmp-from, #cmp-to"
           hx-target="#compare-pane"
           hx-swap="outerHTML"
@@ -945,7 +919,7 @@
           id="cmp-to"
           name="to"
           class="select select-sm w-auto min-w-0 font-mono text-xs"
-          hx-get="{{ .AppPath }}/apps/detail/compare?path={{ .Data.Path }}&tab=compare"
+          hx-get="{{ .AppPath }}/apps/detail/compare?path={{ .Data.Path | urlquery }}&tab=compare"
           hx-include="#cmp-from, #cmp-to"
           hx-target="#compare-pane"
           hx-swap="outerHTML"
@@ -964,7 +938,7 @@
           {{ else }}
             badge-primary badge-soft
           {{ end }}">
-          {{ $cmp.Changed }} lines changed
+          {{ template "count" (dict "N" $cmp.Changed "One" "line") }} changed
         </span>
       </div>
       {{ if $cmp.Same }}
@@ -999,7 +973,7 @@
           id="files-version"
           name="v"
           class="select select-sm w-auto min-w-0 font-mono text-xs"
-          hx-get="{{ .AppPath }}/apps/detail/files?path={{ .Data.Path }}&tab=files"
+          hx-get="{{ .AppPath }}/apps/detail/files?path={{ .Data.Path | urlquery }}&tab=files"
           hx-target="#files-pane"
           hx-swap="outerHTML"
           hx-push-url="true"
@@ -1166,7 +1140,7 @@
       {{/* The detail fragment renders this panel alone (target the panel);
         /actions answers with the whole tab content (target that) */}}
       {{ if $detail }}
-        hx-get="{{ $root }}/actions/detail/runs?path={{ $detail }}&action={{ .Data.Selector }}{{ if .Data.Stage }}&stage=1{{ end }}"
+        hx-get="{{ $root }}/actions/detail/runs?path={{ $detail | urlquery }}&action={{ .Data.Selector | urlquery }}{{ if .Data.Stage }}&stage=1{{ end }}"
         hx-include="closest form"
         hx-target="#action-runs"
       {{ else }}
@@ -1203,7 +1177,7 @@
     </form>
     {{ if $runs.Error }}
       <p class="text-sm text-error break-all px-4 py-4">{{ $runs.Error }}</p>
-    {{ else if not $runs.Rows }}
+    {{ else if and (not $runs.Rows) (not $runs.NextPage) }}
       <p class="text-sm text-base-content/70 px-4 py-4">
         {{ if or $runs.Status $runs.Mine $runs.Query }}
           No runs match the filter
@@ -1253,6 +1227,19 @@
   {{ $detail := .Data.Path }}
   {{ $next := $runs.NextPage }}
   {{ $count := len $runs.Rows }}
+  {{/* The "mine" and text filters apply to the fetched page: a full page
+    with no matching row still has to continue the listing, else older
+    matching runs are unreachable. This row loads the next page in its
+    own place */}}
+  {{ if and $next (eq $count 0) }}
+    <tr data-runs-more hx-get="{{ $next }}" hx-trigger="revealed" hx-swap="outerHTML" hx-indicator="#page-progress">
+      <td colspan="10" class="text-xs text-base-content/70">Searching older runs…</td>
+    </tr>
+  {{ else if and (eq $count 0) $runs.IsMore (or $runs.Mine $runs.Query) }}
+    <tr data-runs-end>
+      <td colspan="10" class="text-xs text-base-content/70">No more runs match the filter</td>
+    </tr>
+  {{ end }}
   {{ range $i, $row := $runs.Rows }}
     <tr
       class="group hover:bg-base-200/60"
@@ -1262,13 +1249,7 @@
         hx-get="{{ $next }}" hx-trigger="revealed" hx-swap="afterend" hx-indicator="#page-progress"
       {{ end }}>
       <td class="w-8">
-        <a
-          href="{{ $root }}/actions/runs/detail?run={{ $row.id }}"
-          class="btn btn-xs btn-ghost btn-square tooltip tooltip-right"
-          data-tip="Expand: the run's arguments, result and output"
-          aria-label="View details of run {{ $row.id }}">
-          {{ template "drilldown_icon" }}
-        </a>
+        {{ template "drilldown_link" (dict "Href" (print $root "/actions/runs/detail") "Key" "run" "Value" $row.id "Tip" "Expand: the run's arguments, result and output" "Label" (print "View details of run " $row.id)) }}
       </td>
       <td class="whitespace-nowrap">
         <a
@@ -1376,9 +1357,15 @@
     <input type="hidden" name="version_id" value="{{ .VersionId }}" />
     <input type="hidden" name="is_dynamic" value="{{ if $row.is_dynamic }}true{{ else }}false{{ end }}" />
     <div class="w-56 pt-1.5">
-      <label class="text-sm font-medium" for="setting-{{ $row.section }}-{{ $row.key }}"
-        >{{ $row.label }}</label
-      >
+      {{/* a checklist is a role=group named by its aria-label; a label
+           element can only point at a form control */}}
+      {{ if eq $row.kind "checklist" }}
+        <span class="text-sm font-medium">{{ $row.label }}</span>
+      {{ else }}
+        <label class="text-sm font-medium" for="setting-{{ $row.section }}-{{ $row.key }}"
+          >{{ $row.label }}</label
+        >
+      {{ end }}
       <div class="text-[11px] text-base-content/70 font-mono break-all">
         {{ $row.section }}.{{ $row.key }}
       </div>
@@ -1487,15 +1474,16 @@
         <button
           type="button"
           class="btn btn-xs btn-ghost tooltip tooltip-left"
-          data-tip="remove the dynamic value, revert to openrun.toml"
           {{ if $canEdit }}
+            data-tip="remove the dynamic value, revert to openrun.toml"
             hx-post="{{ .ActionPath }}"
-            hx-vals='{"action": "delete_value", "section": "{{ $row.section }}", "key": "{{ $row.key }}", "version_id": "{{ .VersionId }}"}'
+            hx-confirm="Reset {{ $row.section }} {{ $row.key }} to its openrun.toml value? The change is live immediately."
+            hx-vals='{"action": "delete_value", "section": {{ $row.section | toString | toJson }}, "key": {{ $row.key | toString | toJson }}, "version_id": {{ .VersionId | toString | toJson }}}'
             hx-target="#page-content"
             hx-swap="innerHTML"
             hx-indicator="#page-progress"
           {{ else }}
-            disabled
+            disabled data-tip="requires config:update"
           {{ end }}>
           reset
         </button>
@@ -1696,7 +1684,7 @@
     data-surface-toggle="{{ .Surface }}"
     {{ if .CanEdit }}
       hx-post="{{ .Url }}"
-      hx-vals='{"surface": "{{ .Surface }}", "action": "{{ if .On }}disable{{ else }}enable{{ end }}"}'
+      hx-vals='{"surface": {{ .Surface | toString | toJson }}, "action": "{{ if .On }}disable{{ else }}enable{{ end }}"}'
       {{ if .On }}hx-confirm="{{ .Confirm }}"{{ end }}
       hx-target="#page-content"
       hx-swap="innerHTML"
@@ -1730,9 +1718,9 @@
     {{ range . }}
       <li class="flex items-start gap-2" data-surface-check="{{ .key }}" data-ok="{{ if .ok }}true{{ else }}false{{ end }}">
         {{ if .ok }}
-          <span class="text-success font-medium" aria-label="ok">✓</span>
+          <span class="text-success font-medium" aria-hidden="true">✓</span><span class="sr-only">ok:</span>
         {{ else }}
-          <span class="text-warning font-medium" aria-label="missing">✗</span>
+          <span class="text-warning font-medium" aria-hidden="true">✗</span><span class="sr-only">missing:</span>
         {{ end }}
         <span>
           <span class="font-medium">{{ .label }}</span>

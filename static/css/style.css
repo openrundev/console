@@ -15,9 +15,9 @@
    redefining the variables here covers the preflight body default and the
    font-sans/font-mono utilities alike.
    Weights follow usage: Schibsted Grotesk 400/500/600 (body, font-medium,
-   font-semibold), Space Grotesk 500/700 (card h2s, titles - the extrabold
-   italic page title maps to 700 with a synthesized slant, Space Grotesk
-   has no 800 and no italic), JetBrains Mono 400/500. The three faces used
+   font-semibold), Space Grotesk 500/700 (card h2s, titles - the bold italic
+   page title is 700 with a synthesized slant, Space Grotesk has no
+   italic), JetBrains Mono 400/500. The three faces used
    above the fold are preloaded in the head define. */
 
 :root {
@@ -85,12 +85,16 @@ h3:not(.font-mono),
 /* ---- In-flight actions -----------------------------------------------
    Buttons disabled by htmx during their own request (hx-disable="this")
    show an inline spinner. Statically disabled buttons must omit
-   hx-disable to avoid matching the same selector. */
-button[hx-disable][disabled] {
+   hx-disable to avoid matching the same selector. The op-form submit
+   buttons get the same treatment while their form posts (see "Op-form
+   posts" in accessibility.css). */
+button[hx-disable][disabled],
+form.htmx-request button[type="submit"] {
   pointer-events: none;
   opacity: 0.75;
 }
-button[hx-disable][disabled]::before {
+button[hx-disable][disabled]::before,
+.btn-inflight::before {
   content: "";
   display: inline-block;
   width: 0.7em;
@@ -117,7 +121,7 @@ button[hx-disable][disabled]::before {
     color 150ms ease,
     translate 200ms var(--ease-out-soft);
 }
-.menu li > a:hover:not(.menu-active) {
+.menu li:not(.menu-disabled) > a:hover:not(.menu-active) {
   translate: 2px 0;
 }
 /* Scoped to the sidebar nav: dropdown menus (app detail Actions) also use
@@ -148,13 +152,15 @@ label.input {
     box-shadow 200ms ease;
 }
 label.input:focus-within {
-  border-color: var(--color-primary);
+  border-color: var(--or-accent-text, var(--color-primary));
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 15%, transparent);
 }
 
 /* Visible keyboard focus everywhere, in the brand color */
 :focus-visible {
-  outline: 2px solid var(--color-primary);
+  /* --or-accent-text (accessibility.css): the brand green itself is 2.3:1
+     on the light surfaces, under the 3:1 a focus indicator needs */
+  outline: 2px solid var(--or-accent-text, var(--color-primary));
   outline-offset: 2px;
 }
 
@@ -191,7 +197,6 @@ label.input:focus-within {
   font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--color-secondary);
   border-bottom: 1px solid color-mix(in oklab, var(--color-secondary) 30%, transparent);
 }
 .table tbody tr {

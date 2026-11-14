@@ -39,84 +39,9 @@
                   role="group"
                   aria-label="Filter apps by source"
                   class="stats stats-horizontal bg-base-100 border border-base-300 overflow-visible">
-                  <button
-                    class="stat py-2 px-5 place-items-start cursor-pointer transition-colors duration-150 hover:bg-base-200/60 tooltip tooltip-bottom {{ if eq .Data.Filter "" }}
-                      bg-primary/5
-                    {{ end }}"
-                    data-filter=""
-                    hx-get="{{ .AppPath }}/apps"
-                    hx-vals='{"filter": ""}'
-                    hx-include="#page-search, #app-tab-value"
-                    hx-target="#app-groups"
-                    hx-swap="innerHTML"
-                    hx-push-url="true"
-                    hx-indicator="#page-progress"
-                    aria-pressed="{{ if eq .Data.Filter "" -}}
-                    true
-                  {{- else -}}
-                    false
-                  {{- end }}"
-                    data-tip="Show all apps">
-                    <div class="stat-title text-xs">All apps</div>
-                    <div
-                      class="stat-value text-xl tabular-nums {{ if eq .Data.Filter "" }}
-                        text-primary
-                      {{ end }}">
-                      {{ .Data.Total }}
-                    </div>
-                  </button>
-                  <button
-                    class="stat py-2 px-5 place-items-start cursor-pointer transition-colors duration-150 hover:bg-base-200/60 tooltip tooltip-bottom {{ if eq .Data.Filter "declarative" }}
-                      bg-primary/5
-                    {{ end }}"
-                    data-filter="declarative"
-                    hx-get="{{ .AppPath }}/apps"
-                    hx-vals='{"filter": "declarative"}'
-                    hx-include="#page-search, #app-tab-value"
-                    hx-target="#app-groups"
-                    hx-swap="innerHTML"
-                    hx-push-url="true"
-                    hx-indicator="#page-progress"
-                    aria-pressed="{{ if eq .Data.Filter "declarative" -}}
-                    true
-                  {{- else -}}
-                    false
-                  {{- end }}"
-                    data-tip="Apps managed by a sync source">
-                    <div class="stat-title text-xs">Declarative</div>
-                    <div
-                      class="stat-value text-xl tabular-nums {{ if eq .Data.Filter "declarative" }}
-                        text-primary
-                      {{ end }}">
-                      {{ .Data.DeclarativeCount }}
-                    </div>
-                  </button>
-                  <button
-                    class="stat py-2 px-5 place-items-start cursor-pointer transition-colors duration-150 hover:bg-base-200/60 tooltip tooltip-bottom {{ if eq .Data.Filter "imperative" }}
-                      bg-primary/5
-                    {{ end }}"
-                    data-filter="imperative"
-                    hx-get="{{ .AppPath }}/apps"
-                    hx-vals='{"filter": "imperative"}'
-                    hx-include="#page-search, #app-tab-value"
-                    hx-target="#app-groups"
-                    hx-swap="innerHTML"
-                    hx-push-url="true"
-                    hx-indicator="#page-progress"
-                    aria-pressed="{{ if eq .Data.Filter "imperative" -}}
-                    true
-                  {{- else -}}
-                    false
-                  {{- end }}"
-                    data-tip="Apps created via UI/CLI">
-                    <div class="stat-title text-xs">Imperative</div>
-                    <div
-                      class="stat-value text-xl tabular-nums {{ if eq .Data.Filter "imperative" }}
-                        text-primary
-                      {{ end }}">
-                      {{ .Data.ImperativeCount }}
-                    </div>
-                  </button>
+                  {{ template "apps_stat_filter" (dict "Ctx" . "Value" "" "Label" "All apps" "Count" .Data.Total "Tip" "Show all apps") }}
+                  {{ template "apps_stat_filter" (dict "Ctx" . "Value" "declarative" "Label" "Declarative" "Count" .Data.DeclarativeCount "Tip" "Apps managed by a sync source") }}
+                  {{ template "apps_stat_filter" (dict "Ctx" . "Value" "imperative" "Label" "Imperative" "Count" .Data.ImperativeCount "Tip" "Apps created via UI/CLI") }}
                 </div>
               </div>
 
@@ -156,7 +81,7 @@
                     >
                   </div>
                   {{ if .Data.TabApps }}
-                    {{ template "app_table" (dict "Apps" .Data.TabApps "AppPath" .AppPath "Perms" .Data.Perms "ShowActions" true "RowAction" "promote") }}
+                    {{ template "app_table" (dict "Apps" .Data.TabApps "AppPath" .AppPath "Perms" .Data.Perms "ShowActions" true "RowAction" "promote" "Label" "Apps pending promotion") }}
                   {{ else }}
                     <div
                       class="flex flex-col items-center gap-2 py-10 text-center text-sm text-base-content/70">
@@ -182,7 +107,7 @@
                     >
                   </div>
                   {{ if .Data.TabApps }}
-                    {{ template "app_table" (dict "Apps" .Data.TabApps "AppPath" .AppPath "Perms" .Data.Perms "ShowActions" true "RowAction" "approve") }}
+                    {{ template "app_table" (dict "Apps" .Data.TabApps "AppPath" .AppPath "Perms" .Data.Perms "ShowActions" true "RowAction" "approve" "Label" "Apps needing approval") }}
                   {{ else }}
                     <div
                       class="flex flex-col items-center gap-2 py-10 text-center text-sm text-base-content/70">
@@ -202,11 +127,11 @@
                     <div
                       class="px-4 py-2.5 border-b border-base-300 flex items-center gap-2 flex-wrap">
                       {{ if eq .sync.state "Failing" }}
-                        <span class="status status-error"></span>
+                        <span class="status status-error" aria-hidden="true"></span><span class="sr-only">sync failing:</span>
                       {{ else if eq .sync.state "Disabled" }}
-                        <span class="status status-warning"></span>
+                        <span class="status status-warning" aria-hidden="true"></span><span class="sr-only">sync disabled:</span>
                       {{ else }}
-                        <span class="status status-success"></span>
+                        <span class="status status-success" aria-hidden="true"></span><span class="sr-only">sync healthy:</span>
                       {{ end }}
                       <h2 class="font-mono text-sm font-medium break-all">
                         {{ .sync.repo }}
@@ -235,11 +160,9 @@
                           {{ end }}"
                           {{ if index $.Data.Perms "sync:run" }}
                             hx-post="{{ $.AppPath }}/apps/sync"
-                            hx-disable="this" hx-vals='{"sync_id":
-                            "{{ .sync.id }}"}' hx-target="#app-groups"
+                            hx-disable="this" hx-vals='{"sync_id": {{ .sync.id | toString | toJson }}}' hx-target="#app-groups"
                             hx-swap="innerHTML"
-                            hx-include="#page-search, #app-filter-value,
-                            #app-tab-value" hx-indicator="#page-progress"
+                            hx-include="#page-search, #app-filter-value, #app-tab-value" hx-indicator="#page-progress"
                           {{ else }}
                             disabled data-tip="requires sync:run"
                           {{ end }}>
@@ -247,7 +170,7 @@
                         </button>
                       </div>
                     </div>
-                    {{ template "app_table" (dict "Apps" .apps "AppPath" $.AppPath "Perms" $.Data.Perms "ShowActions" true) }}
+                    {{ template "app_table" (dict "Apps" .apps "AppPath" $.AppPath "Perms" $.Data.Perms "ShowActions" true "Label" (print "Apps of " .sync.repo)) }}
                   </div>
                 {{ end }}
 
@@ -262,7 +185,7 @@
                         source</span
                       >
                     </div>
-                    {{ template "app_table" (dict "Apps" .Data.Unmanaged "AppPath" .AppPath "Perms" .Data.Perms "ShowActions" true) }}
+                    {{ template "app_table" (dict "Apps" .Data.Unmanaged "AppPath" .AppPath "Perms" .Data.Perms "ShowActions" true "Label" "Unmanaged apps") }}
                   </div>
                 {{ end }}
 
@@ -300,3 +223,25 @@
             "Perms" .Data.Perms)
           }}
 {{ template "page_close" . }}
+
+{{/* apps_stat_filter: one count of the apps stats strip, a button filtering
+  the list by source. Context: dict Ctx (the page context), Value (the
+  filter value), Label, Count, Tip */}}
+{{ define "apps_stat_filter" }}
+  {{ $active := eq .Ctx.Data.Filter .Value }}
+  <button
+    class="stat py-2 px-5 place-items-start cursor-pointer transition-colors duration-150 hover:bg-base-200/60 tooltip tooltip-bottom {{ if $active }}bg-primary/5{{ end }}"
+    data-filter="{{ .Value }}"
+    hx-get="{{ .Ctx.AppPath }}/apps"
+    hx-vals='{"filter": {{ .Value | toJson }}}'
+    hx-include="#page-search, #app-tab-value"
+    hx-target="#app-groups"
+    hx-swap="innerHTML"
+    hx-push-url="true"
+    hx-indicator="#page-progress"
+    aria-pressed="{{ if $active }}true{{ else }}false{{ end }}"
+    data-tip="{{ .Tip }}">
+    <div class="stat-title text-xs">{{ .Label }}</div>
+    <div class="stat-value text-xl tabular-nums {{ if $active }}text-primary{{ end }}">{{ .Count }}</div>
+  </button>
+{{ end }}

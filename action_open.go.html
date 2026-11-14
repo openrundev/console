@@ -11,18 +11,17 @@
             {{ template "hamburger" . }}
             <div>
               {{ template "page_title" (dict "Title" "Actions" "Help" .Data.HelpUrl) }}
-              <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0">
-                  <ul>
-                    <li><a href="{{ .AppPath }}/actions">Actions</a></li>
-                    <li class="font-mono"><a href="{{ .AppPath }}/actions?query={{ .Data.Path }}">{{ .Data.Path }}</a></li>
-                    {{ if $act }}
-                      <li class="font-mono"><a href="{{ .AppPath }}/actions/detail?path={{ .Data.Path }}&action={{ $act.tool }}{{ if .Data.Stage }}&stage=1{{ end }}">{{ $act.tool }}{{ if .Data.Stage }} (stage){{ end }}</a></li>
-                    {{ end }}
-                    {{ if .Data.RunId }}
-                      <li class="font-mono"><a href="{{ .AppPath }}/actions/runs/detail?run={{ .Data.RunId }}">{{ .Data.RunId }}</a></li>
-                    {{ end }}
-                  </ul>
-                </nav>
+              {{/* the action item is skipped (empty label) when the action did not resolve */}}
+              {{ $crumbAct := "" }}{{ $crumbTool := "" }}
+              {{ if $act }}
+                {{ $crumbTool = $act.tool }}
+                {{ $crumbAct = print $act.tool (ternary " (stage)" "" .Data.Stage) }}
+              {{ end }}
+              {{ template "breadcrumbs" (dict "Items" (list
+                (dict "Label" "Actions" "Href" (print .AppPath "/actions"))
+                (dict "Label" .Data.Path "Href" (print .AppPath "/actions") "Key" "query" "Value" .Data.Path "Mono" true)
+                (dict "Label" $crumbAct "Href" (print .AppPath "/actions/detail") "Key" "path" "Value" .Data.Path "Key2" "action" "Value2" $crumbTool "Stage" .Data.Stage "Mono" true)
+                (dict "Label" .Data.RunId "Href" (print .AppPath "/actions/runs/detail") "Key" "run" "Value" .Data.RunId "Mono" true))) }}
               <h2 class="text-xl font-semibold break-all">
                 {{ if $act }}{{ $act.name }}{{ if .Data.RunId }} run{{ end }}{{ else }}{{ .Data.Selector }}{{ end }}
               </h2>
@@ -56,8 +55,7 @@
               <iframe
                 data-src="{{ .Data.Url }}"
                 title="{{ if $act }}{{ $act.name }}{{ else }}Action{{ end }} - {{ .Data.Path }}"
-                class="w-full h-full min-h-[24rem] flex-1 bg-base-100"
-                style="height: calc(100vh - 11rem)"
+                class="w-full h-[calc(100vh-11rem)] min-h-[24rem] flex-1 bg-base-100"
                 referrerpolicy="same-origin"
                 data-action-frame></iframe>
             </div>

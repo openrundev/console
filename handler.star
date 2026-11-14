@@ -40,12 +40,6 @@ def ov_uptime(secs):
     return "%dd %dh" % (secs // 86400, (secs % 86400) // 3600)
 
 
-def ov_trim_time(t):
-    # Timestamps are time.time values, passed through to the templates; the
-    # go zero time (unset) maps to ""
-    return utils.nonzero_time(t)
-
-
 def ov_apps_tile(perms):
     # Big apps tile: totals, prod/dev/declarative split, pending promotion
     # count and a by-spec mini bar chart. Uses plain list_apps (the
@@ -118,7 +112,7 @@ def ov_syncs_tile(perms):
             "id": entry["id"],
             "repo": entry["path"],
             "state": state,
-            "last_exec": ov_trim_time(entry["status"]["last_execution_time"]),
+            "last_exec": utils.nonzero_time(entry["status"]["last_execution_time"]),
             "error": entry["status"].get("error") or "",
         })
     order = {"Failing": 0, "Enabled": 1, "Disabled": 2}
@@ -171,7 +165,7 @@ def ov_server_tile(perms):
         repl.append({
             "target": entry["target"],
             "state": entry["state"],
-            "last_sync": ov_trim_time(entry.get("last_sync") or ""),
+            "last_sync": utils.nonzero_time(entry.get("last_sync") or ""),
             "error": entry.get("error") or "",
         })
     commit = info["commit"]
@@ -214,7 +208,7 @@ def ov_activity_tile(perms, scope):
             "user": entry.get("user_id") or "",
             "operation": entry.get("operation") or entry.get("event_type") or "",
             "target": entry.get("target") or "",
-            "time": ov_trim_time(entry.get("create_time") or ""),
+            "time": utils.nonzero_time(entry.get("create_time") or ""),
             "is_error": is_error,
         })
     return {"Events": events, "Scope": "all" if scope == "all" else "system"}
@@ -444,16 +438,18 @@ def replication_data(req):
     # Resolve each prod app's litestream sidecar container for the row
     # drill-down (docker/podman: separate "-ls" containers, prod told apart
     # by app_prd_ in the name; none on kubernetes where the sidecar runs
-    # inside the app pod). list_containers is only granted on container
-    # feature installs - errors are ignored and the rows render without
-    # the drill-down, matching the missing /containers routes
+    # inside the app pod). list_containers is only requested on container
+    # feature installs, and calling an unrequested plugin API FAILS the
+    # handler (it is not a ret.error): without the feature the rows render
+    # without the drill-down, matching the missing /containers routes
     sidecars = {}
-    cont_ret = openrun.list_containers()
-    cont_error = cont_ret.error
-    if not cont_error:
-        for c in cont_ret.value:
-            if c["app_path"] and c["name"].endswith("-ls") and "app_prd_" in c["name"]:
-                sidecars[c["app_path"]] = c["id"]
+    if perms.get("feature:container"):
+        cont_ret = openrun.list_containers()
+        cont_error = cont_ret.error
+        if not cont_error:
+            for c in cont_ret.value:
+                if c["app_path"] and c["name"].endswith("-ls") and "app_prd_" in c["name"]:
+                    sidecars[c["app_path"]] = c["id"]
 
     rows = []
     for entry in ret.value:
@@ -473,7 +469,7 @@ def replication_data(req):
                 files.append({
                     "path": f["path"],
                     "size": utils.human_size(int(f.get("size") or 0)),
-                    "last_sync": ov_trim_time(f.get("last_sync") or ""),
+                    "last_sync": utils.nonzero_time(f.get("last_sync") or ""),
                 })
             sidecar = entry.get("sidecar_running")
             size = int(entry.get("replica_size") or 0)
@@ -484,7 +480,7 @@ def replication_data(req):
                 "unhealthy": bad,
                 "target": entry["target"],
                 "sidecar": "" if sidecar == None else ("running" if sidecar else "down"),
-                "last_sync": ov_trim_time(entry.get("last_sync") or ""),
+                "last_sync": utils.nonzero_time(entry.get("last_sync") or ""),
                 "size": utils.human_size(size) if size else "",
                 "files": files,
                 "error": entry.get("error") or "",
@@ -674,7 +670,6 @@ def load_versions(path):
         vm = (entry.get("Metadata") or {}).get("version_metadata") or {}
         versions.append({
             "version": entry["Version"],
-            "previous": entry.get("PreviousVersion") or 0,
             "active": entry.get("Active") or False,
             "user": entry.get("UserId") or "",
             "create_time": utils.nonzero_time(entry.get("CreateTime")),
@@ -897,10 +892,11 @@ def detail_files_data(data, req):
     ft["Tree"] = build_file_tree(sorted(names))
     ft["Count"] = len(names)
     ft["TotalSize"] = utils.human_size(total)
+    esc = utils.url_escape
     ft["DownloadUrl"] = "%s/apps/files/download?path=%s&version=%s&env=%s" % (
-        req.AppPath, path, version, env)
+        req.AppPath, esc(path), esc(version), esc(env))
     ft["Endpoint"] = "%s/apps/version_file?app=%s&env=%s&version=%s" % (
-        req.AppPath, path, env, version)
+        req.AppPath, esc(path), esc(env), esc(version))
 
 
 def apps_detail_config_download_handler(req):
@@ -908,9 +904,7 @@ def apps_detail_config_download_handler(req):
     path = utils.query_param(req, "path")
     ret = openrun.export_app(path)
     if ret.error:
-        data = apps_detail_data(req)
-        data["FlashError"] = "Export failed: %s" % ret.error
-        return data
+        return utils.flash_error(apps_detail_data(req), "Export failed: %s" % ret.error)
     header = ("# Declarative config for %s, generated by the OpenRun console\n" +
               "# Apply on an openrun instance with: openrun apply --approve <file>\n\n") % path
     name = path.strip("/").replace("/", "_").replace(":", "_") or "app"
@@ -933,7 +927,6 @@ def apps_version_file_handler(req):
     return ret.value
 
 
-ENV_ORDER = {"prod": "0", "stage": "1", "preview": "2", "dev": "3"}
 
 
 def container_time_tip(c):
@@ -1021,12 +1014,6 @@ def env_container_rows(app_conts, env):
                 "tip": container_time_tip(c),
             })
     return rows
-
-
-def app_container_sort_key(entry):
-    # Sort containers: running first, then prod/stage/preview/dev, then name
-    running = "0" if entry["state"] == "running" else "1"
-    return running + ENV_ORDER.get(entry["env"], "9") + entry["name"]
 
 
 def apps_detail_data(req):
@@ -1311,9 +1298,7 @@ def apps_detail_jobs_run_handler(req):
         return error_data
     job = utils.query_param(req, "job").strip()
     if not job:
-        data = apps_detail_data(req)
-        data["FlashError"] = "Job name is required"
-        return data
+        return utils.flash_error(apps_detail_data(req), "Job name is required")
     args = {}
     for name in utils.query_param_list(req, "arg_names"):
         value = utils.query_param(req, "arg_" + name)
@@ -1335,9 +1320,7 @@ def apps_detail_jobs_cancel_handler(req):
     # POST: cancel an active run (executing on this node) from the runs table
     run_id = utils.query_param(req, "run").strip()
     if not run_id:
-        data = apps_detail_data(req)
-        data["FlashError"] = "Run id is required"
-        return data
+        return utils.flash_error(apps_detail_data(req), "Run id is required")
     ret = openrun_admin.cancel_job(run_id)
     error = ret.error
     return utils.flash_result(apps_detail_data(req), error,
@@ -1415,11 +1398,14 @@ def apps_detail_envpanel_handler(req):
     # sidecar name) the running container and the last stopped one. The
     # litestream sidecars (-ls suffix) are excluded: the Overview tab's
     # Replication row links to them. The path filter makes the call
-    # allowed with app:read_detail on the app alone (no container:read)
-    cont_ret = openrun.list_containers(path=path, times=True)
-    if not cont_ret.error:
-        app_conts = [c for c in cont_ret.value if c["app_path"] == path]
-        data["Containers"] = env_container_rows(app_conts, env)
+    # allowed with app:read_detail on the app alone (no container:read).
+    # Container installs only: the plugin permission is not requested
+    # otherwise, and an unrequested call fails the whole panel
+    if utils.features()["container"]:
+        cont_ret = openrun.list_containers(path=path, times=True)
+        if not cont_ret.error:
+            app_conts = [c for c in cont_ret.value if c["app_path"] == path]
+            data["Containers"] = env_container_rows(app_conts, env)
 
     if env != "dev":
         # Dev apps serve directly from disk, no versions are tracked
@@ -1456,14 +1442,16 @@ def apps_detail_replication_handler(req):
     # container detail when one exists (on kubernetes the sidecar runs
     # inside the app pod, so there is no separate container to link).
     # The path filter is allowed with app:read_detail on the app alone
+    # (container installs only - the permission is not requested otherwise)
     sidecars = {}
-    cont_ret = openrun.list_containers(path=path)
-    cont_error = cont_ret.error
-    if not cont_error:
-        for c in cont_ret.value:
-            if c["app_path"] != path or not c["name"].endswith("-ls"):
-                continue
-            sidecars["prod" if "app_prd_" in c["name"] else "staged"] = c["id"]
+    if utils.features()["container"]:
+        cont_ret = openrun.list_containers(path=path)
+        cont_error = cont_ret.error
+        if not cont_error:
+            for c in cont_ret.value:
+                if c["app_path"] != path or not c["name"].endswith("-ls"):
+                    continue
+                sidecars["prod" if "app_prd_" in c["name"] else "staged"] = c["id"]
 
     rows = []
     for entry in rs.value:
@@ -1476,7 +1464,7 @@ def apps_detail_replication_handler(req):
             rows.append({
                 "env": "prod" if env == "prod" else "stage",
                 "state": entry["state"],
-                "last_sync": ov_trim_time(entry.get("last_sync") or ""),
+                "last_sync": utils.nonzero_time(entry.get("last_sync") or ""),
                 "error": entry.get("error") or "",
                 "container_id": sidecars.get(env) or "",
             })
@@ -1487,11 +1475,17 @@ def apps_detail_replication_handler(req):
 
 def apps_switch_handler(req):
     # POST: switch the active version for prod or staging
-    path = utils.query_param(req, "path")
+    path, err_data = require_app_path(req, apps_detail_data)
+    if err_data:
+        return err_data
     env = utils.query_param(req, "env") or "prod"
     version = utils.query_param(req, "version")
+    if env not in ("prod", "stage"):
+        return utils.flash_result(apps_detail_data(req), "unknown environment %s" % env, "", "Version switch failed")
 
-    ret = openrun_admin.switch_version(resolve_env_path(path, env), version)
+    # The server resolves the staging instance (stage=): a failed lookup
+    # must fail the switch, not fall back to switching prod
+    ret = openrun_admin.switch_version(path, version, stage=(env == "stage"))
     error = ret.error
     return utils.flash_result(apps_detail_data(req), error,
                         "Switched %s to v%s" % (env, version), "Version switch failed")
@@ -1603,9 +1597,7 @@ def apps_detail_delete_handler(req):
         return error_data
     ret = openrun_admin.delete_apps(path)
     if ret.error:
-        data = apps_detail_data(req)
-        data["FlashError"] = "Delete failed: %s" % ret.error
-        return data
+        return utils.flash_error(apps_detail_data(req), "Delete failed: %s" % ret.error)
     # The app is gone, go back to the apps list
     return ace.response(apps_detail_data(req), block="detail_content",
                         redirect=req.AppPath + "/apps")
@@ -1618,9 +1610,9 @@ def apps_files_handler(req):
     path = utils.query_param(req, "path")
     version = utils.query_param(req, "version")
     env = utils.query_param(req, "env") or "prod"
-    target = "%s/apps/detail?path=%s&tab=files" % (req.AppPath, path)
+    target = "%s/apps/detail?path=%s&tab=files" % (req.AppPath, utils.url_escape(path))
     if version:
-        target += "&v=%s:%s" % (env, version)
+        target += "&v=%s:%s" % (utils.url_escape(env), utils.url_escape(version))
     return ace.redirect(target)
 
 
@@ -1664,9 +1656,7 @@ def apps_reload_handler(req):
     ret = reload_app_options(req, path)
 
     if ret.error:
-        data = apps_data(req)
-        data["FlashError"] = "Reload failed: %s" % ret.error
-        return data
+        return utils.flash_error(apps_data(req), "Reload failed: %s" % ret.error)
     if ret.value.get("skipped_results") and not ret.value.get("reload_results"):
         data = apps_data(req)
         data["Flash"] = "%s is already up to date" % path
@@ -1678,7 +1668,7 @@ def apps_reload_handler(req):
 
     # Staging reloaded; continue on the detail page to review and promote
     return ace.response(apps_data(req), block="app_groups",
-                        redirect="%s/apps/detail?path=%s&staged=reload" % (req.AppPath, path))
+                        redirect="%s/apps/detail?path=%s&staged=reload" % (req.AppPath, utils.url_escape(path)))
 
 
 def apps_list_promote_handler(req):
@@ -1827,6 +1817,10 @@ def default_app_auth(perms):
 def create_form_data(req, values, error):
     # Page context for the app create form
     perms = utils.get_perms()
+    # list_specs needs config:basic_read: without it the form still renders,
+    # with no spec choices (reading .value of a failed call fails the page)
+    specs_ret = openrun.list_specs()
+    specs = specs_ret.value if not specs_ret.error else []
     return {
         "Title": "New app",
         "Nav": "apps",
@@ -1834,7 +1828,7 @@ def create_form_data(req, values, error):
         "Mode": "create",
         "Step": "edit",
         "Error": error,
-        "Specs": openrun.list_specs().value,
+        "Specs": specs,
         "AuthOptions": auth_options(),
         "DefaultAuth": default_app_auth(perms),
         "GitAuthOptions": git_auth_options()["entries"],
@@ -1868,14 +1862,25 @@ def apps_create_submit_handler(req):
     action = utils.query_param(req, "action")
 
     if action == "approve":
-        # The app was created, approve its pending permissions
-        ret = openrun_admin.approve_apps(values["path"])
-        if ret.error:
-            pending = openrun_admin.approve_apps(values["path"], dry_run=True)
+        # The app was created, approve its pending permissions. approve_apps
+        # takes a path GLOB: an empty path would match (and approve +
+        # promote) every app, so it is rejected here like require_app_path
+        # does. The create normalized the path (trailing slash dropped)
+        approve_path = values["path"].strip()
+        if len(approve_path) > 1:
+            approve_path = approve_path.rstrip("/")
+        if not approve_path:
+            return create_form_data(req, values, "App path is required")
+        ret = openrun_admin.approve_apps(approve_path)
+        error = ret.error
+        if not error and not ret.value.get("staged_update_results"):
+            error = "no app found at %s" % approve_path
+        if error:
+            pending = openrun_admin.approve_apps(approve_path, dry_run=True)
             review = {"loads": [], "permissions": []}
             if not pending.error:
                 review = utils.review_from_dryrun({"approve_results": pending.value.get("staged_update_results")})
-            return approve_step_data(req, values, review, ret.error)
+            return approve_step_data(req, values, review, error)
         return form_redirect(req, req.AppPath + "/apps")
 
     if not values["path"]:
@@ -1913,7 +1918,7 @@ def apps_create_submit_handler(req):
     # Validate: dry run to check the create and gather the requested
     # permissions, nothing is committed
     ret = openrun_admin.create_app(values["path"], values["source_url"],
-                           approve=True, dry_run=True, auth=auth,
+                           approve=False, dry_run=True, auth=auth,
                            spec=values["spec"], git_branch=values["git_branch"],
                            git_auth=values["git_auth"], params=params,
                            bindings=values["bindings"], mcp=mcp)
@@ -1998,7 +2003,7 @@ def apps_update_page_handler(req):
 def apps_update_submit_handler(req):
     # POST: stage the param/binding/auth changes, promotion is asked on the
     # detail page
-    path = utils.query_param(req, "path")
+    path = utils.query_param(req, "path").strip()
     values = {
         "path": path,
         "auth": utils.query_param(req, "auth"),
@@ -2007,10 +2012,15 @@ def apps_update_submit_handler(req):
         "bindings": posted_bindings(req),
     }
 
+    # The update APIs take path globs: never pass an empty one (it matches
+    # every app), and write to the exact app get_app resolved
+    if not path:
+        return update_form_data(req, None, values, "App path is required")
     ret = openrun.get_app(path)
     if ret.error:
         return update_form_data(req, None, values, ret.error)
     app = ret.value
+    path = app.get("path") or path
     # Changed-detection runs against the staging app, the same source the
     # form prefilled from - updates land on staging
     source, err = update_form_source(app)
@@ -2060,8 +2070,8 @@ def apps_update_submit_handler(req):
     if (params_changed or bindings_changed or mcp_changed or auth_changed) and not app.get("is_dev"):
         # Ask about promoting the staged change; dev apps apply directly
         # (they have no staging), so there is nothing to promote
-        return form_redirect(req, "%s/apps/detail?path=%s&staged=update" % (req.AppPath, path))
-    return form_redirect(req, "%s/apps/detail?path=%s" % (req.AppPath, path))
+        return form_redirect(req, "%s/apps/detail?path=%s&staged=update" % (req.AppPath, utils.url_escape(path)))
+    return form_redirect(req, "%s/apps/detail?path=%s" % (req.AppPath, utils.url_escape(path)))
 
 
 # ---------- Bindings and services ----------
@@ -2447,10 +2457,9 @@ def containers_data(req):
     # search query and the show-stopped state carry across tab switches
     query = utils.query_param(req, "query").lower()
     filter = utils.query_param(req, "filter") or "apps"
-    if filter in ("running", "exited"):
-        # Old state chips / bookmarks: map onto the Apps tab
-        filter = "apps"
     if filter not in CONTAINER_TABS:
+        # Unknown values (old running/exited state chips, bookmarks) map
+        # onto the Apps tab
         filter = "apps"
     show_stopped = utils.query_param(req, "stopped") in ("1", "true", "on")
 
@@ -2562,6 +2571,8 @@ def container_lifecycle_action(req, data_fn):
     # Start or stop a container, re-rendering the given page
     id = utils.query_param(req, "id")
     action = utils.query_param(req, "action")
+    if action not in ("start", "stop"):
+        return utils.flash_error(data_fn(req), "unknown container action")
     if action == "start":
         ret = openrun_admin.start_container(id)
     else:
@@ -2639,11 +2650,6 @@ def containers_detail_stats_handler(req):
     c = dict(ret.value.items())
     c["size_rw_human"] = utils.human_size(c.get("size_rw") or 0)
     c["size_root_human"] = utils.human_size(c.get("size_root_fs") or 0)
-    if c.get("stats"):
-        stats = dict(c["stats"].items())
-        stats["cpu_num"] = utils.pct_num(stats.get("cpu_percent"))
-        stats["mem_num"] = utils.pct_num(stats.get("mem_percent"))
-        c["stats"] = stats
     data["Container"] = c
     return data
 
@@ -2745,8 +2751,8 @@ def audit_data(req):
     if events:
         parts = []
         for key in AUDIT_FILTERS:
-            parts.append(key + "=" + filters[key])
-        parts.append("before_timestamp=" + events[-1]["create_time_epoch"])
+            parts.append(key + "=" + utils.url_escape(filters[key]))
+        parts.append("before_timestamp=" + utils.url_escape(events[-1]["create_time_epoch"]))
         data["NextPage"] = req.AppPath + "/audit?" + "&".join(parts)
 
     # Filter dropdown contents are only needed for the full page render
@@ -2804,6 +2810,9 @@ CONFIG_SECTIONS = [
             {"name": "discovery_url", "label": "Discovery URL", "help": "required for oidc"},
             {"name": "hosted_domain", "label": "Hosted domain", "help": "google workspace domain restriction"},
             {"name": "scopes", "label": "Scopes", "kind": "list", "help": "one oauth scope per line"},
+            {"name": "trust_unverified_email", "label": "Trust unverified email", "kind": "bool",
+             "help": "oidc only: use the ID token's email as the user identity even when the provider " +
+                     "does not mark it verified"},
         ],
     },
     {
@@ -3081,7 +3090,8 @@ CONFIG_PAGES = [
             {"section": "system", "key": "default_domain", "label": "Default domain",
              "help": "domain used for apps created without a domain"},
             {"section": "system", "key": "stage_at", "label": "Stage at",
-             "help": "staging mode for new prod apps: domain, path, or a staging domain name"},
+             "help": "where new prod apps are staged: domain_suffix (app.stage.example.com), " +
+                     "domain (stage.app.example.com), path, or a staging domain name"},
             {"section": "system", "key": "list_apps_title", "label": "List apps title",
              "help": "title of the app listing page"},
             {"section": "system", "key": "show_hosted_with", "label": "Show \"Hosted with OpenRun\"",
@@ -3185,10 +3195,12 @@ def config_setting_options(source):
         ret = openrun.get_config_entries(["auth", "saml"])
         error = ret.error
         if not error:
-            for section in ("auth", "saml"):
+            # A [saml.x] entry is the saml_x login mechanism (the bare name
+            # would be looked up as an oauth provider and dropped at login)
+            for section, prefix in (("auth", ""), ("saml", "saml_")):
                 for entry in ret.value["sections"].get(section) or []:
-                    if entry["name"] not in options:
-                        options.append(entry["name"])
+                    if prefix + entry["name"] not in options:
+                        options.append(prefix + entry["name"])
         return options
     if source == "app_mcp_auths":
         # Logins the app actions endpoint's ?auth= param can name: the app
@@ -3229,6 +3241,11 @@ def config_setting_options(source):
     return []
 
 
+def is_int_text(text):
+    # An optionally negative decimal integer ("--5" is not one)
+    return (text[1:] if text.startswith("-") else text).isdigit()
+
+
 def parse_config_value(raw):
     # Free-form config values: booleans and numbers are typed, "quotes" force
     # a string, everything else stays a string
@@ -3239,9 +3256,9 @@ def parse_config_value(raw):
         return True
     if raw == "false":
         return False
-    if raw.lstrip("-").isdigit() and raw.lstrip("-"):
+    intpart = raw[1:] if raw.startswith("-") else raw
+    if intpart.isdigit():
         return int(raw)
-    intpart = raw.lstrip("-")
     if intpart.count(".") == 1:
         left, right = intpart.split(".")
         if left.isdigit() and right.isdigit():
@@ -3293,10 +3310,8 @@ def rbac_diff(live, draft):
     diff = {
         "groups": dict_diff(live.get("groups") or {}, draft.get("groups") or {}),
         "roles": dict_diff(live.get("roles") or {}, draft.get("roles") or {}),
-        "grants": len(draft.get("grants") or []) != len(live.get("grants") or []) or
-                  (live.get("grants") or []) != (draft.get("grants") or []),
+        "grants": (live.get("grants") or []) != (draft.get("grants") or []),
     }
-    diff["any"] = bool(diff["groups"] or diff["roles"] or diff["grants"])
     return diff
 
 
@@ -3408,9 +3423,7 @@ def config_action_handler(req):
         ret = openrun_admin.restore_config(utils.query_param(req, "restore_version"), force=force)
         ok = "Configuration restored"
     else:
-        data = config_data(req)
-        data["FlashError"] = "unknown action %s" % action
-        return data
+        return utils.flash_error(config_data(req), "unknown action %s" % action)
 
     error = ret.error
     return utils.flash_result(config_data(req), error, ok)
@@ -3593,14 +3606,10 @@ def config_page_action_handler(req, page, page_data=None):
                 ret = openrun_admin.delete_config_value(section, key, version_id)
                 ok = "Reset %s %s to the static config value" % (section, key)
             else:
-                data = page_data()
-                data["FlashError"] = "no value provided for %s %s" % (section, key)
-                return data
+                return utils.flash_error(page_data(), "no value provided for %s %s" % (section, key))
         elif kind == "int":
-            if not raw.strip().lstrip("-").isdigit():
-                data = page_data()
-                data["FlashError"] = "%s %s must be a number" % (section, key)
-                return data
+            if not is_int_text(raw.strip()):
+                return utils.flash_error(page_data(), "%s %s must be a number" % (section, key))
             ret = openrun_admin.set_config_value(section, key, int(raw.strip()), version_id)
             ok = "Set %s %s - change is live" % (section, key)
         else:
@@ -3617,24 +3626,18 @@ def config_page_action_handler(req, page, page_data=None):
         kv_section = _page_kv_section(meta, utils.query_param(req, "kv_section"))
         kv_key = utils.query_param(req, "key").strip()
         if not kv_section or not kv_key:
-            data = page_data()
-            data["FlashError"] = "key cannot be empty" if kv_section else "unknown kv section"
-            return data
+            return utils.flash_error(page_data(), "key cannot be empty" if kv_section else "unknown kv section")
         value = parse_config_value(utils.query_param(req, "value"))
         ret = openrun_admin.set_config_value(kv_section, kv_key, value, version_id)
         ok = "Set %s %s - applies on the next app reload" % (kv_section, kv_key)
     elif action == "kv_delete":
         kv_section = _page_kv_section(meta, utils.query_param(req, "kv_section"))
         if not kv_section:
-            data = page_data()
-            data["FlashError"] = "unknown kv section"
-            return data
+            return utils.flash_error(page_data(), "unknown kv section")
         ret = openrun_admin.delete_config_value(kv_section, utils.query_param(req, "key"), version_id)
         ok = "Removed %s %s" % (kv_section, utils.query_param(req, "key"))
     else:
-        data = page_data()
-        data["FlashError"] = "unknown action %s" % action
-        return data
+        return utils.flash_error(page_data(), "unknown action %s" % action)
 
     error = ret.error
     return utils.flash_result(page_data(), error, ok)
@@ -3693,13 +3696,20 @@ def config_api_data(req):
     external = (data["Api"] or {}).get("external_url") or ""
     data["ServerUrl"] = external or url_origin(req.AppUrl)
     data["ServerUrlCanonical"] = bool(external)
-    data["GroupByKey"] = {}
-    for group in data["SettingGroups"]:
-        data["GroupByKey"][group["key"]] = {
+    data["GroupByKey"] = setting_groups_by_key(data["SettingGroups"])
+    return data
+
+
+def setting_groups_by_key(groups):
+    # The setting groups of an API / MCP surface card by group key, without
+    # the enable row: the card header's Enable/Disable button is that switch
+    by_key = {}
+    for group in groups:
+        by_key[group["key"]] = {
             "settings": [r for r in group["settings"] if r["key"] != group["key"] + ".enable"],
             "advanced": group["advanced"],
         }
-    return data
+    return by_key
 
 
 def config_api_action_handler(req):
@@ -3708,7 +3718,10 @@ def config_api_action_handler(req):
 
 def api_enable_handler(req):
     # POST /config/api/enable: turn the management REST surface on or off
-    return api_surface_toggle("rest", "Remote management", utils.query_param(req, "action") != "disable",
+    action = utils.query_param(req, "action")
+    if action not in ("enable", "disable"):
+        return utils.flash_error(config_api_data(req), "unknown action")
+    return api_surface_toggle("rest", "Remote management", action == "enable",
                               lambda: config_api_data(req))
 
 
@@ -3721,12 +3734,7 @@ def config_mcp_data(req):
         # Each endpoint is ONE card: its settings rows render inside it,
         # without the enable row - the card header's Enable/Disable button
         # (POST enable) is that switch
-        data["GroupByKey"] = {}
-        for group in data["SettingGroups"]:
-            data["GroupByKey"][group["key"]] = {
-                "settings": [r for r in group["settings"] if r["key"] != group["key"] + ".enable"],
-                "advanced": group["advanced"],
-            }
+        data["GroupByKey"] = setting_groups_by_key(data["SettingGroups"])
     return data
 
 
@@ -3762,7 +3770,7 @@ def config_rbac_data(req):
     data["VersionId"] = cfg["version_id"]
     data["HasStaged"] = cfg["has_staged"]
     data["DraftVersion"] = ""
-    data["Live"] = rbac_section(cfg["rbac"])
+    live = rbac_section(cfg["rbac"])
     # The tables show the draft when one exists; enforcement uses live.
     # ?view=live switches to a read-only view of the live config while a
     # draft is pending (no-op without a draft, the tables show live anyway)
@@ -3770,7 +3778,7 @@ def config_rbac_data(req):
     if cfg["has_staged"] and not data["ViewLive"]:
         data["View"] = rbac_section(cfg["staged"])
     else:
-        data["View"] = data["Live"]
+        data["View"] = live
     if cfg["has_staged"]:
         data["Diff"] = rbac_diff(cfg["rbac"], cfg["staged"])
         data["Draft"] = cfg["draft"]
@@ -3802,9 +3810,7 @@ def config_rbac_action_handler(req):
         ret = openrun_admin.delete_rbac_grant(int(utils.query_param(req, "index")), draft_version)
         ok = "Deleted grant from the staged config"
     else:
-        data = config_rbac_data(req)
-        data["FlashError"] = "unknown action %s" % action
-        return data
+        return utils.flash_error(config_rbac_data(req), "unknown action %s" % action)
 
     error = ret.error
     return utils.flash_result(config_rbac_data(req), error, ok)
@@ -4358,9 +4364,7 @@ def syncs_detail_delete_handler(req):
     sync_id = utils.query_param(req, "id")
     ret = openrun_admin.delete_sync(sync_id)
     if ret.error:
-        data = syncs_detail_data(req)
-        data["FlashError"] = "Delete failed: %s" % ret.error
-        return data
+        return utils.flash_error(syncs_detail_data(req), "Delete failed: %s" % ret.error)
     return ace.response(syncs_detail_data(req), block="sync_content",
                         redirect=req.AppPath + "/syncs")
 
@@ -4455,9 +4459,6 @@ def secrets_delete_handler(req):
     # Deleted: the field goes back to accepting a plain value
     data["Value"] = ""
     return data
-
-
-# ---------- Builder ----------
 
 
 def form_redirect(req, target):
@@ -4576,6 +4577,11 @@ def builder_publish_config(session_id=""):
     return ret.value, None
 
 
+# The build plugin rejects anonymous callers with a hard error (not a
+# ret.error): pages pre-check feature:system_blocked and show this instead
+BUILDER_BLOCKED_MSG = "The builder is unavailable: management operations are disabled for anonymous users"
+
+
 def builder_data(req):
     # Builder sessions list (/builder), filtered by the search query. Other
     # users' sessions are included when the caller holds the admin permission
@@ -4592,7 +4598,7 @@ def builder_data(req):
         # losing the sidebar (and its sign-in notice), which then jumps
         # between pages. Render the page shell instead; the sidebar notice
         # explains the blocked state
-        data["FlashError"] = "The builder is unavailable: management operations are disabled for anonymous users"
+        data["FlashError"] = BUILDER_BLOCKED_MSG
         return data
 
     config, error = builder_publish_config()
@@ -4648,11 +4654,17 @@ def builder_create_page_handler(req):
     # Builder Profile choice when two or more profiles are configured (one
     # profile applies silently; none uses the built-in default). With
     # ?edit=<path> the session modifies an existing builder-published app
-    # (source only, no declaration change)
+    # (source only, no declaration change). The submit re-renders through
+    # here too: its form posts the app as edit_app and the chosen profile,
+    # which pick the edit banner and the services offered
     data = {"Title": "Builder", "Nav": "builder", "Perms": utils.get_perms(),
             "Profiles": [], "Values": {},
-            "EditApp": utils.query_param(req, "edit").strip(),
+            "EditApp": (utils.query_param(req, "edit_app") or utils.query_param(req, "edit")).strip(),
             "HelpUrl": utils.docs_link("/docs/appbuilder/#agents-and-profiles")}
+    if data["Perms"].get("feature:system_blocked"):
+        # See builder_data: the gated build plugin would crash the handler
+        data["Error"] = BUILDER_BLOCKED_MSG
+        return data
     config, error = builder_publish_config()
     if error:
         data["Error"] = error
@@ -4661,7 +4673,7 @@ def builder_create_page_handler(req):
     data["Profiles"] = config["profiles"]
     data["DefaultProfile"] = config["default_builder_profile"]
     data["ServicesOffer"] = builder_services_offer(
-        config, builder_effective_profile(config, data["Values"].get("profile") or ""))
+        config, builder_effective_profile(config, utils.query_param(req, "profile").strip()))
     data["ServicesChecked"] = {}
 
     if data["EditApp"]:
@@ -4742,7 +4754,7 @@ def builder_detail_data(req):
         return data
     if data["Perms"].get("feature:system_blocked"):
         # See builder_data: the gated build plugin would crash the handler
-        data["Error"] = "The builder is unavailable: management operations are disabled for anonymous users"
+        data["Error"] = BUILDER_BLOCKED_MSG
         return data
 
     config, error = builder_publish_config(session_id=id)
@@ -4891,9 +4903,7 @@ def builder_delete_handler(req):
     ret = build.delete_session(id)
     error = ret.error
     if error:
-        data = builder_detail_data(req)
-        data["FlashError"] = error
-        return data
+        return utils.flash_error(builder_detail_data(req), error)
     data = {"Title": "Builder", "Nav": "builder", "Perms": utils.get_perms()}
     return ace.response(data, "builder_session.go.html",
                         redirect=req.AppPath + "/builder")
@@ -5023,9 +5033,7 @@ def builder_download_handler(req):
     ret = build.get_source_zip(utils.query_param(req, "id").strip())
     error = ret.error
     if error:
-        data = builder_detail_data(req)
-        data["FlashError"] = "Source download failed: " + error
-        return data
+        return utils.flash_error(builder_detail_data(req), "Source download failed: " + error)
     return ace.response(ret.value["content"], download=ret.value["name"],
                         content_type="application/zip")
 
@@ -5299,8 +5307,10 @@ def action_runs_data(req, user_id, path="", action="", stage=False):
     if len(instances) > 1:
         listed = utils.sort_recent(listed, "started_at", "id")[:limit]
     if len(listed) == limit and run_cursor(listed[-1]):
-        params = ["path=" + path, "action=" + action, "stage=" + ("1" if stage else ""), "status=" + status,
-                  "mine=" + ("1" if mine else ""), "query=" + query, "before=" + run_cursor(listed[-1])]
+        esc = utils.url_escape
+        params = ["path=" + esc(path), "action=" + esc(action), "stage=" + ("1" if stage else ""),
+                  "status=" + esc(status), "mine=" + ("1" if mine else ""), "query=" + esc(query),
+                  "before=" + esc(run_cursor(listed[-1]))]
         if limit != ACTION_RUN_LIMIT:
             params.append("limit=%d" % limit)
         runs["NextPage"] = req.AppPath + "/actions/runs_page?" + "&".join(params)
@@ -5369,7 +5379,7 @@ def action_detail_data(req):
         "Params": [],
         "Url": "",
         "Runs": None,
-        "Perms": utils.get_perms(path) if path else utils.get_perms(),
+        "Perms": utils.get_perms(path),
         "UserId": req.UserId,
         "HelpUrl": utils.docs_link(ACTIONS_HELP),
     }
@@ -5446,7 +5456,6 @@ def action_run_detail_data(req):
         "Run": None,
         "Doc": None,
         "Url": "",
-        "Tool": "",
         "Perms": utils.get_perms(),
         "UserId": req.UserId,
         "HelpUrl": utils.docs_link(ACTIONS_HELP + "#async-actions"),
@@ -5463,7 +5472,6 @@ def action_run_detail_data(req):
     data["Run"] = action_run_row(view["run"])
     data["Doc"] = run_document_data(view.get("document") or {})
     data["Url"] = view.get("url") or ""
-    data["Tool"] = view.get("tool") or ""
     data["Perms"] = utils.get_perms(data["Run"]["main_path"])
     return data
 
@@ -5501,7 +5509,7 @@ def mcp_endpoint_url(req, api, key, suffix):
 MCP_APPS_LIMIT = 50
 
 
-def mcp_apps_with_actions(perms):
+def mcp_apps_with_actions():
     # The apps whose actions the console user can run, with their action
     # counts and their own MCP endpoint url: what the app actions endpoint
     # lists as tools for this user. list_actions (the plugin, like the CLI)
@@ -5546,7 +5554,6 @@ def mcp_connect_data(req, data):
     # connect Claude Code, Codex or any MCP client. The endpoint state comes
     # from server_info; the urls fall back to the console's origin when the
     # server has no external url
-    perms = data["Perms"]
     data.update({
         "HelpUrl": utils.docs_link(MCP_HELP),
         "ActionsDocs": utils.docs_link("/docs/actions/"),
@@ -5557,10 +5564,6 @@ def mcp_connect_data(req, data):
         "Logins": MCP_FIXED_LOGINS,
         "DefaultAuth": "none",
         "Checks": [],
-        "Ready": False,
-        # The management enable toggle is a config:update write (get_perms
-        # masks the permission without the config + updates features)
-        "CanEnable": bool(perms.get("config:update")),
     })
     ret = openrun.server_info()
     error = ret.error
@@ -5577,10 +5580,9 @@ def mcp_connect_data(req, data):
             logins = [l for l in logins if l in allowed]
         data["Logins"] = logins
         data["Checks"] = api_surface_checks(api)
-        data["Ready"] = all([c["ok"] for c in data["Checks"]])
     data["AppUrl"], data["AppUrlCanonical"] = mcp_endpoint_url(req, data["Api"], "app_mcp", "app_mcp")
-    data["MgmtUrl"], data["MgmtUrlCanonical"] = mcp_endpoint_url(req, data["Api"], "mcp", "mcp")
-    apps, error = mcp_apps_with_actions(perms)
+    data["MgmtUrl"], _ = mcp_endpoint_url(req, data["Api"], "mcp", "mcp")
+    apps, error = mcp_apps_with_actions()
     if apps == None:
         data["AppsError"] = error
     else:
@@ -5673,11 +5675,12 @@ def mcp_enable_handler(req):
     # dynamic config value (api_surface_toggle)
     surface = utils.query_param(req, "surface")
     if surface not in ("mcp", "app_mcp"):
-        data = config_mcp_data(req)
-        data["FlashError"] = "unknown MCP endpoint %s" % surface
-        return data
+        return utils.flash_error(config_mcp_data(req), "unknown MCP endpoint %s" % surface)
     name = "Management MCP" if surface == "mcp" else "App actions MCP"
-    return api_surface_toggle(surface, name, utils.query_param(req, "action") != "disable",
+    action = utils.query_param(req, "action")
+    if action not in ("enable", "disable"):
+        return utils.flash_error(config_mcp_data(req), "unknown action")
+    return api_surface_toggle(surface, name, action == "enable",
                               lambda: config_mcp_data(req))
 
 
@@ -5727,7 +5730,7 @@ def action_open_data(req):
         "Action": None,
         "Url": "",
         "SameOrigin": False,
-        "Perms": utils.get_perms(path) if path else utils.get_perms(),
+        "Perms": utils.get_perms(path),
         "HelpUrl": utils.docs_link(ACTIONS_HELP),
     }
     if not path:
@@ -5743,6 +5746,11 @@ def action_open_data(req):
     data["Title"] = data["Action"]["name"]
     url = ret.value.get("url") or ""
     if run_id:
+        # The run id becomes a path segment of the framed url: only id
+        # characters, so a crafted link cannot point the frame elsewhere
+        if not run_id.replace("_", "").replace("-", "").isalnum():
+            data["Error"] = "invalid run id"
+            return data
         url = url + "/runs/" + run_id
     console_origin = url_origin(req.AppUrl)
     app_origin, app_rest = url_split(url)

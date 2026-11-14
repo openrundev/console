@@ -20,13 +20,9 @@
               {{ template "hamburger" . }}
               <div>
                 {{ template "page_title" (dict "Title" "Configuration" "Help" .Data.HelpUrl) }}
-                <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0">
-                  <ul>
-                    <li>
-                      <a href="{{ .AppPath }}/config">Configuration</a>
-                    </li>
-                    <li>{{ .Data.PageTitle }}</li>
-                  </ul></nav>
+                {{ template "breadcrumbs" (dict "Items" (list
+                  (dict "Label" "Configuration" "Href" (print .AppPath "/config"))
+                  (dict "Label" .Data.PageTitle))) }}
                 <h2 class="text-xl font-semibold">{{ .Data.PageTitle }}</h2>
                 <p class="page-desc text-sm text-base-content/70">
                   Manage this server from the OpenRun CLI on other machines

@@ -8,7 +8,16 @@
             {{ template "hamburger" . }}
             <div>
               {{ template "page_title" (dict "Title" "Apps" "Help" .Data.HelpUrl) }}
-              <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0"><ul class="flex-wrap whitespace-normal"><li><a href="{{ .AppPath }}/apps">Apps</a></li>{{ if eq .Data.Mode "update" }}<li class="font-mono break-all"><a href="{{ .AppPath }}/apps/detail?path={{ .Data.Values.path }}">{{ .Data.Values.path }}</a></li><li>edit</li>{{ else }}<li>new</li>{{ end }}</ul></nav>
+              {{ if eq .Data.Mode "update" }}
+                {{ template "breadcrumbs" (dict "Wrap" true "Items" (list
+                  (dict "Label" "Apps" "Href" (print .AppPath "/apps"))
+                  (dict "Label" .Data.Values.path "Href" (print .AppPath "/apps/detail") "Key" "path" "Value" .Data.Values.path "Mono" true "Break" true)
+                  (dict "Label" "edit"))) }}
+              {{ else }}
+                {{ template "breadcrumbs" (dict "Wrap" true "Items" (list
+                  (dict "Label" "Apps" "Href" (print .AppPath "/apps"))
+                  (dict "Label" "new"))) }}
+              {{ end }}
               <h2 class="text-xl font-semibold">
                 {{ if eq .Data.Mode "create" }}
                   New app
@@ -115,8 +124,7 @@
                   <div class="col-span-3">
                     <div class="text-xs text-base-content/70">Source</div>
                     <div
-                      class="font-mono text-xs break-all"
-                      title="{{ .Data.App.source_url }}">
+                      class="font-mono text-xs break-all">
                       {{ .Data.App.source_url }}
                     </div>
                   </div>
@@ -306,7 +314,7 @@
                       the server's app actions endpoint. Disable keeps this app out
                       of every tool list.
                       {{ if and (index .Data.Perms "feature:config") (index .Data.Perms "config:read") }}
-                        <a href="{{ .AppPath }}/config/mcp" class="link text-primary">MCP settings →</a>
+                        <a href="{{ .AppPath }}/config/mcp" class="link text-primary">MCP settings <span aria-hidden="true">→</span></a>
                       {{ end }}
                     </p>
                   </div>
@@ -370,46 +378,11 @@
                   {{ end }}
                 </div>
 
-                <div class="card-actions justify-end pt-2">
-                  <a
-                    href="{{ if eq .Data.Mode "update" }}{{ .AppPath }}/apps/detail?path={{ .Data.Values.path }}{{ else }}{{ .AppPath }}/apps{{ end }}"
-                    class="btn btn-ghost btn-sm"
-                    >Cancel</a
-                  >
-                  {{ if eq .Data.Mode "create" }}
-                    <button
-                      type="submit"
-                      name="action"
-                      value="validate"
-                      {{ if index .Data.Perms "app:create" }}
-                        data-tip="Dry run: check the create and show the requested permissions without creating"
-                      {{ else }}
-                        disabled data-tip="requires app:create"
-                      {{ end }}
-                      class="btn btn-outline btn-sm transition-transform duration-150 active:scale-95 tooltip tooltip-top">
-                      Validate
-                    </button>
-                    <button
-                      type="submit"
-                      name="action"
-                      value="create"
-                      {{ if not (index .Data.Perms "app:create") }}
-                        disabled data-tip="requires app:create"
-                      {{ end }}
-                      class="btn btn-primary btn-sm transition-transform duration-150 active:scale-95 {{ if not (index .Data.Perms "app:create") }}tooltip tooltip-top{{ end }}">
-                      Create app
-                    </button>
-                  {{ else }}
-                    <button
-                      type="submit"
-                      {{ if not (index .Data.Perms "app:update") }}
-                        disabled data-tip="requires app:update"
-                      {{ end }}
-                      class="btn btn-primary btn-sm transition-transform duration-150 active:scale-95 {{ if not (index .Data.Perms "app:update") }}tooltip tooltip-top{{ end }}">
-                      Save changes
-                    </button>
-                  {{ end }}
-                </div>
+                {{ if eq .Data.Mode "create" }}
+                  {{ template "form_actions" (dict "Cancel" (print .AppPath "/apps") "Allowed" (index .Data.Perms "app:create") "DeniedTip" "requires app:create" "Submit" "Create app" "Value" "create" "ValidateTip" "Dry run: check the create and show the requested permissions without creating") }}
+                {{ else }}
+                  {{ template "form_actions" (dict "Cancel" (print .AppPath "/apps/detail") "CancelKey" "path" "CancelValue" .Data.Values.path "Allowed" (index .Data.Perms "app:update") "DeniedTip" "requires app:update" "Submit" "Save changes") }}
+                {{ end }}
               </div>
             </form>
           {{ end }}

@@ -14,16 +14,9 @@
                 {{ template "hamburger" . }}
                 <div>
                   {{ template "page_title" (dict "Title" "Configuration" "Help" .Data.HelpUrl) }}
-                  <nav
-                    aria-label="Breadcrumb"
-                    class="breadcrumbs text-xs text-base-content/70 p-0">
-                    <ul>
-                      <li>
-                        <a href="{{ .AppPath }}/config">Configuration</a>
-                      </li>
-                      <li>RBAC</li>
-                    </ul>
-                  </nav>
+                  {{ template "breadcrumbs" (dict "Items" (list
+                    (dict "Label" "Configuration" "Href" (print .AppPath "/config"))
+                    (dict "Label" "RBAC"))) }}
                   <h2 class="text-xl font-semibold">RBAC</h2>
                   <p class="page-desc text-sm text-base-content/70">
                     Role based access control - staged changes go live on
@@ -119,12 +112,7 @@
                         class="btn btn-xs btn-ghost {{ if not (index .Data.Perms "config:update") }}tooltip{{ end }}"
                         {{ if index .Data.Perms "config:update" }}
                           hx-post="{{ .AppPath }}/config/rbac/action"
-                          hx-vals='{"action": "discard", "draft_version":
-                          "{{ .Data.DraftVersion }}"}' hx-confirm="Discard the
-                          staged changes started by
-                          {{ .Data.Draft.created_by }}
-                          (last edit by {{ .Data.Draft.updated_by }})? This
-                          cannot be undone." hx-target="#rbac-content"
+                          hx-vals='{"action": "discard", "draft_version": {{ .Data.DraftVersion | toString | toJson }}}' hx-confirm="Discard the staged changes started by {{ .Data.Draft.created_by }} (last edit by {{ .Data.Draft.updated_by }})? This cannot be undone." hx-target="#rbac-content"
                           hx-swap="innerHTML"
                           hx-disable="this" hx-indicator="#page-progress"
                         {{ else }}
@@ -136,10 +124,7 @@
                         class="btn btn-xs btn-primary {{ if not (index .Data.Perms "config:update") }}tooltip{{ end }}"
                         {{ if index .Data.Perms "config:update" }}
                           hx-post="{{ .AppPath }}/config/rbac/action"
-                          hx-vals='{"action": "publish", "draft_version":
-                          "{{ .Data.DraftVersion }}"}' hx-confirm="Publish the
-                          staged RBAC configuration? It is validated and becomes
-                          live immediately." hx-target="#rbac-content"
+                          hx-vals='{"action": "publish", "draft_version": {{ .Data.DraftVersion | toString | toJson }}}' hx-confirm="Publish the staged RBAC configuration? It is validated and becomes live immediately." hx-target="#rbac-content"
                           hx-swap="innerHTML"
                           hx-disable="this" hx-indicator="#page-progress"
                         {{ else }}
@@ -151,7 +136,7 @@
                         <button
                           class="btn btn-xs btn-warning"
                           hx-post="{{ .AppPath }}/config/rbac/action"
-                          hx-vals='{"action": "publish", "draft_version": "{{ .Data.DraftVersion }}", "force": "true"}'
+                          hx-vals='{"action": "publish", "draft_version": {{ .Data.DraftVersion | toString | toJson }}, "force": "true"}'
                           hx-confirm="Force publish, overriding the failed safety check? Make sure you reviewed the warning."
                           hx-target="#rbac-content"
                           hx-swap="innerHTML"
@@ -205,7 +190,7 @@
                 <div class="card bg-base-100 border border-base-300">
                   <div
                     class="px-4 py-2.5 border-b border-base-300 flex items-center gap-2 flex-wrap">
-                    <h3 class="text-sm font-medium">Groups</h3>
+                    <h2 class="text-sm font-medium">Groups</h2>
                         <span class="text-xs text-base-content/70"
                           >{{ template "count" (dict "N" (len $view.groups) "One" "group") }} - user id lists, usable
                           in grants</span
@@ -216,7 +201,7 @@
                       </div>
                       {{ if $view.groups }}
                         <div class="overflow-x-auto">
-                          <table class="table table-sm">
+                          <table class="table table-sm" aria-label="Groups">
                             <tbody>
                               {{ range $view.groups }}
                                 <tr class="group hover:bg-base-200/60">
@@ -240,15 +225,11 @@
                                         {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/group") "QueryKey" "name" "QueryValue" .name "Label" "edit" "Class" "btn-xs btn-ghost" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit group " .name)) }}
                                         <button
                                           class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                          aria-label="Delete group {{ .name }}"
                                           {{ if $canEdit }}
                                             hx-post="{{ $.AppPath }}/config/rbac/action"
-                                            aria-label="Delete group {{ .name }}" hx-vals='{"action":
-                                            "delete_group", "name":
-                                            "{{ .name }}", "draft_version":
-                                            "{{ $.Data.DraftVersion }}"}'
-                                            hx-confirm="Delete group
-                                            {{ .name }}
-                                            from the staged config?"
+                                            hx-vals='{"action": "delete_group", "name": {{ .name | toString | toJson }}, "draft_version": {{ $.Data.DraftVersion | toString | toJson }}}'
+                                            hx-confirm="Delete group {{ .name }} from the staged config?"
                                             hx-target="#rbac-content"
                                             hx-swap="innerHTML"
                                             hx-disable="this"
@@ -277,7 +258,7 @@
                 <div class="card bg-base-100 border border-base-300">
                   <div
                     class="px-4 py-2.5 border-b border-base-300 flex items-center gap-2 flex-wrap">
-                    <h3 class="text-sm font-medium">Roles</h3>
+                    <h2 class="text-sm font-medium">Roles</h2>
                         <span class="text-xs text-base-content/70"
                           >{{ template "count" (dict "N" (len $view.roles) "One" "role") }} - permission sets; the
                           built-in <span class="font-mono">admin</span> role
@@ -289,7 +270,7 @@
                       </div>
                       {{ if $view.roles }}
                         <div class="overflow-x-auto">
-                          <table class="table table-sm">
+                          <table class="table table-sm" aria-label="Roles">
                             <tbody>
                               {{ range $view.roles }}
                                 <tr class="group hover:bg-base-200/60">
@@ -313,18 +294,11 @@
                                         {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/role") "QueryKey" "name" "QueryValue" .name "Label" "edit" "Class" "btn-xs btn-ghost" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit role " .name)) }}
                                         <button
                                           class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                          aria-label="Delete role {{ .name }}"
                                           {{ if $canEdit }}
                                             hx-post="{{ $.AppPath }}/config/rbac/action"
-                                            aria-label="Delete role {{ .name }}"
-                                            hx-vals='{"action": "delete_role",
-                                            "name": "{{ .name }}",
-                                            "draft_version":
-                                            "{{ $.Data.DraftVersion }}"}'
-                                            hx-confirm="Delete role
-                                            {{ .name }}
-                                            from the staged config? Publish
-                                            fails while grants still reference
-                                            it." hx-target="#rbac-content"
+                                            hx-vals='{"action": "delete_role", "name": {{ .name | toString | toJson }}, "draft_version": {{ $.Data.DraftVersion | toString | toJson }}}'
+                                            hx-confirm="Delete role {{ .name }} from the staged config? Publish fails while grants still reference it." hx-target="#rbac-content"
                                             hx-swap="innerHTML"
                                             hx-disable="this"
                                             hx-indicator="#page-progress"
@@ -352,7 +326,7 @@
                 <div class="card bg-base-100 border border-base-300">
                   <div
                     class="px-4 py-2.5 border-b border-base-300 flex items-center gap-2 flex-wrap">
-                    <h3 class="text-sm font-medium">Grants</h3>
+                    <h2 class="text-sm font-medium">Grants</h2>
                         <span class="text-xs text-base-content/70"
                           >{{ template "count" (dict "N" (len $view.grants) "One" "grant") }} - who gets which roles
                           on which apps, services and bindings</span
@@ -363,7 +337,7 @@
                       </div>
                       {{ if $view.grants }}
                         <div class="overflow-x-auto">
-                          <table class="table table-sm">
+                          <table class="table table-sm" aria-label="Grants">
                             <thead>
                               <tr>
                                 <th scope="col">Description</th>
@@ -412,15 +386,11 @@
                                         {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/grant") "QueryKey" "index" "QueryValue" .index "Label" "edit" "Class" "btn-xs btn-ghost" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit grant " .description)) }}
                                         <button
                                           class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                          aria-label="Delete grant {{ .description }}"
                                           {{ if $canEdit }}
                                             hx-post="{{ $.AppPath }}/config/rbac/action"
-                                            aria-label="Delete grant {{ .description }}"
-                                            hx-vals='{"action": "delete_grant",
-                                            "index": "{{ .index }}",
-                                            "draft_version":
-                                            "{{ $.Data.DraftVersion }}"}'
-                                            hx-confirm="Delete this grant from
-                                            the staged config?"
+                                            hx-vals='{"action": "delete_grant", "index": {{ .index | toString | toJson }}, "draft_version": {{ $.Data.DraftVersion | toString | toJson }}}'
+                                            hx-confirm="Delete this grant from the staged config?"
                                             hx-target="#rbac-content"
                                             hx-swap="innerHTML"
                                             hx-disable="this"

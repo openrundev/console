@@ -18,13 +18,9 @@
               {{ template "hamburger" . }}
               <div>
                 {{ template "page_title" (dict "Title" "Configuration" "Help" .Data.HelpUrl) }}
-                <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0">
-                  <ul>
-                    <li>
-                      <a href="{{ .AppPath }}/config">Configuration</a>
-                    </li>
-                    <li>{{ .Data.PageTitle }}</li>
-                  </ul></nav>
+                {{ template "breadcrumbs" (dict "Items" (list
+                  (dict "Label" "Configuration" "Href" (print .AppPath "/config"))
+                  (dict "Label" .Data.PageTitle))) }}
                 <h2 class="text-xl font-semibold">{{ .Data.PageTitle }}</h2>
                 <p class="page-desc text-sm text-base-content/70">
                   {{ .Data.PageDesc }}
@@ -94,7 +90,7 @@
                   {{ $section := .section }}
                   {{ if .entries }}
                     <div class="overflow-x-auto">
-                    <table class="table table-sm">
+                    <table class="table table-sm" aria-label="{{ .title }}">
                       <tbody>
                         {{ range .entries }}
                           <tr class="group hover:bg-base-200/60">
@@ -144,10 +140,10 @@
                                 {{ if ne .source "static" }}
                                   <button
                                     class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                    aria-label="Delete {{ $section }} entry {{ .name }}"
                                     {{ if $canEdit }}
                                       hx-post="{{ $actionPath }}"
-                                      aria-label="Delete {{ $section }} entry {{ .name }}"
-                                      hx-vals='{"action": "delete_entry", "section": "{{ $section }}", "name": "{{ .name }}", "version_id": "{{ $.Data.VersionId }}"}'
+                                      hx-vals='{"action": "delete_entry", "section": {{ $section | toString | toJson }}, "name": {{ .name | toString | toJson }}, "version_id": {{ $.Data.VersionId | toString | toJson }}}'
                                       hx-confirm="Delete the dynamic entry {{ .name }}? The change is live immediately{{ if .overrides }} and the static entry from openrun.toml becomes active again{{ end }}."
                                       hx-target="#page-content"
                                       hx-swap="innerHTML"
@@ -188,7 +184,7 @@
                     {{ $kv := . }}
                     {{ if .rows }}
                       <div class="overflow-x-auto">
-                      <table class="table table-sm">
+                      <table class="table table-sm" aria-label="{{ $kv.title }}">
                         <thead>
                           <tr>
                             <th scope="col">Key</th>
@@ -206,10 +202,10 @@
                               <td class="text-right whitespace-nowrap w-24">
                                 <button
                                   class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                  aria-label="Remove {{ $kv.section }} key {{ .key }}"
                                   {{ if $canEdit }}
                                     hx-post="{{ $actionPath }}"
-                                    aria-label="Remove {{ $kv.section }} key {{ .key }}"
-                                    hx-vals='{"action": "kv_delete", "kv_section": "{{ $kv.section }}", "key": "{{ .key }}", "version_id": "{{ $.Data.VersionId }}"}'
+                                    hx-vals='{"action": "kv_delete", "kv_section": {{ $kv.section | toString | toJson }}, "key": {{ .key | toString | toJson }}, "version_id": {{ $.Data.VersionId | toString | toJson }}}'
                                     hx-confirm="Remove the {{ $kv.section }} override {{ .key }}? Apps revert to the openrun.toml value on their next reload."
                                     hx-target="#page-content"
                                     hx-swap="innerHTML"

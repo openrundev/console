@@ -16,7 +16,7 @@
                 class="space-y-4"
                 data-run-detail="{{ .Data.RunId }}"
                 {{ if and $run $run.active }}
-                  hx-get="{{ .AppPath }}/actions/runs/detail?run={{ .Data.RunId }}"
+                  hx-get="{{ .AppPath }}/actions/runs/detail?run={{ .Data.RunId | urlquery }}"
                   hx-trigger="every 5s"
                   hx-target="#run-detail-content"
                   hx-swap="innerHTML"
@@ -26,16 +26,17 @@
                   {{ template "hamburger" . }}
                   <div>
                     {{ template "page_title" (dict "Title" "Actions" "Help" .Data.HelpUrl) }}
-                    <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0">
-                        <ul>
-                          <li><a href="{{ .AppPath }}/actions">Actions</a></li>
-                          <li><a href="{{ .AppPath }}/actions?tab=runs">Runs</a></li>
-                          {{ if $run }}
-                            <li class="font-mono"><a href="{{ .AppPath }}/actions/detail?path={{ $run.main_path }}&action={{ $run.action_path }}{{ if $run.stage_flag }}&stage=1{{ end }}">{{ $run.action_name }}</a></li>
-                          {{ end }}
-                          <li class="font-mono">{{ .Data.RunId }}</li>
-                        </ul>
-                      </nav>
+                    {{/* the action item is skipped (empty label) when the run did not load */}}
+                    {{ $crumbAct := "" }}{{ $crumbPath := "" }}{{ $crumbSel := "" }}{{ $crumbStage := false }}
+                    {{ if $run }}
+                      {{ $crumbAct = $run.action_name }}{{ $crumbPath = $run.main_path }}{{ $crumbSel = $run.action_path }}
+                      {{ if $run.stage_flag }}{{ $crumbStage = true }}{{ end }}
+                    {{ end }}
+                    {{ template "breadcrumbs" (dict "Items" (list
+                      (dict "Label" "Actions" "Href" (print .AppPath "/actions"))
+                      (dict "Label" "Runs" "Href" (print .AppPath "/actions?tab=runs"))
+                      (dict "Label" $crumbAct "Href" (print .AppPath "/actions/detail") "Key" "path" "Value" $crumbPath "Key2" "action" "Value2" $crumbSel "Stage" $crumbStage "Mono" true)
+                      (dict "Label" .Data.RunId "Mono" true))) }}
                     <h2 class="text-xl font-semibold break-all">
                       {{ if $run }}{{ $run.action_name }} run{{ else }}Run {{ .Data.RunId }}{{ end }}
                     </h2>
@@ -56,7 +57,7 @@
                           {{ if index .Data.Perms "feature:updates" }}
                             data-tip="Stop this run"
                             hx-post="{{ .AppPath }}/actions/runs/detail/cancel"
-                            hx-vals='{"run": "{{ .Data.RunId }}"}'
+                            hx-vals='{"run": {{ .Data.RunId | toString | toJson }}}'
                             hx-confirm="Cancel run {{ .Data.RunId }} of {{ $run.action_name }}?"
                             hx-target="#run-detail-content"
                             hx-swap="innerHTML"

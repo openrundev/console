@@ -93,6 +93,37 @@
   >
 {{- end }}
 
+{{/* stat_tile: one cell of a daisyui stats strip - a neutral icon and title,
+  the value and a description line. The icon sits inline in the title row
+  (a stat-figure column floats it far from the value in wide cells and
+  crowds the value in a narrow mobile grid). Context: dict Icon, Title,
+  Value, Desc */}}
+{{ define "stat_tile" }}
+  <div class="stat px-4 py-2.5">
+    <div class="stat-title text-xs flex items-center gap-1.5">
+      {{ template "icon" (dict "Name" .Icon "Class" "w-3.5 h-3.5 text-base-content/60" "Stroke" "1.5") }}
+      {{ .Title }}
+    </div>
+    <div class="stat-value text-base">{{ .Value }}</div>
+    <div class="stat-desc">{{ .Desc }}</div>
+  </div>
+{{ end }}
+
+{{/* drilldown_link: the first-column link of a list row into its detail
+  page. Context: dict Href (the url path), optional Key/Value and
+  Key2/Value2 query parameters (written into the href here, so that
+  html/template escapes the values), Tip ("Expand: ..."), Label (the
+  accessible name) */}}
+{{ define "drilldown_link" }}
+  <a
+    href="{{ .Href }}{{ if .Key2 }}?{{ .Key }}={{ .Value }}&{{ .Key2 }}={{ .Value2 }}{{ else if .Key }}?{{ .Key }}={{ .Value }}{{ end }}"
+    class="btn btn-xs btn-ghost btn-square tooltip tooltip-right"
+    data-tip="{{ .Tip }}"
+    aria-label="{{ .Label }}">
+    {{ template "drilldown_icon" }}
+  </a>
+{{ end }}
+
 {{/* drilldown_icon is the shared first-column click-in indicator: static
   svg, primary color baked in, explicit size. Its wrapping <a> uses btn-square.
 */}}
@@ -101,7 +132,7 @@
     src="{{ static "icons/drilldown.svg" }}"
     width="20"
     height="20"
-    style="width:20px;height:20px"
+    class="size-5"
     alt="" />
 {{ end }}
 
@@ -390,6 +421,7 @@
   when active, "join" a join-item button with a daisyui Tip (TipClass
   adds placement modifiers). Count (shown even when 0) renders a badge
   after the label, toned CountTone while nonzero; Dot a status dot class
+  (DotLabel says what it means to screen readers)
 */}}
 {{ define "tab_button" }}
   {{ $kind := .Kind | default "tab" }}
@@ -436,6 +468,7 @@
     {{ end }}
     {{ with .Dot }}
       <span class="status {{ . }} ml-1" aria-hidden="true"></span>
+      {{ with $.DotLabel }}<span class="sr-only">({{ . }})</span>{{ end }}
     {{ end }}
   </button>
 {{ end }}
@@ -487,12 +520,13 @@
 {{/* form_actions is the op-form button row: Cancel, an optional Validate
   dry run (rendered when ValidateTip is set, submits action=validate) and
   the primary submit, both disabled with the DeniedTip without the
-  permission. Context: dict Cancel (href), Allowed, DeniedTip, Submit
+  permission. Context: dict Cancel (href, plus an optional CancelKey /
+  CancelValue query parameter escaped here), Allowed, DeniedTip, Submit
   (label), optional Value (the submit's action value), ValidateTip
 */}}
 {{ define "form_actions" }}
   <div class="card-actions justify-end pt-2">
-    <a href="{{ .Cancel }}" class="btn btn-ghost btn-sm">Cancel</a>
+    <a href="{{ .Cancel }}{{ if .CancelKey }}?{{ .CancelKey }}={{ .CancelValue }}{{ end }}" class="btn btn-ghost btn-sm">Cancel</a>
     {{ if .ValidateTip }}
       <button
         type="submit"

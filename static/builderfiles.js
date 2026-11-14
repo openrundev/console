@@ -77,18 +77,18 @@
 			'.bf-code{flex:1;margin:0;padding:8px 14px;white-space:pre;tab-size:4}' +
 			'.bf-code code{background:transparent;padding:0}' +
 			// highlight theme on the daisyui variables: readable in both themes
-			'.bf-code .hljs-comment,.bf-code .hljs-quote{color:color-mix(in oklab,var(--color-base-content) 62%,transparent);font-style:italic}' +
+			'.bf-code .hljs-comment,.bf-code .hljs-quote{color:color-mix(in oklab,var(--color-base-content) 62%,transparent)}' +
 			// keywords route through the console's contrast-safe accent text
 			// token (brand green as text fails AA; --or-accent-text is the
 			// per-theme readable variant from accessibility.css)
 			'.bf-code .hljs-keyword,.bf-code .hljs-selector-tag,.bf-code .hljs-meta{color:var(--or-accent-text,var(--color-secondary));font-weight:500}' +
 			'.bf-code .hljs-string,.bf-code .hljs-regexp,.bf-code .hljs-addition{color:var(--color-success)}' +
-			'.bf-code .hljs-number,.bf-code .hljs-literal,.bf-code .hljs-symbol{color:var(--color-accent)}' +
+			'.bf-code .hljs-number,.bf-code .hljs-literal,.bf-code .hljs-symbol{color:var(--or-code-num,var(--color-accent))}' +
 			'.bf-code .hljs-title,.bf-code .hljs-name,.bf-code .hljs-section{color:var(--or-accent-text,var(--color-primary))}' +
 			'.bf-code .hljs-attr,.bf-code .hljs-attribute,.bf-code .hljs-variable,.bf-code .hljs-template-variable{color:var(--color-info)}' +
 			'.bf-code .hljs-built_in,.bf-code .hljs-type,.bf-code .hljs-class{color:var(--color-warning)}' +
 			'.bf-code .hljs-deletion{color:var(--color-error)}' +
-			'.bf-code .hljs-emphasis{font-style:italic}.bf-code .hljs-strong{font-weight:700}' +
+			'.bf-code .hljs-emphasis{font-style:italic}.bf-code .hljs-strong{font-weight:500}' +
 			// active file row
 			'[data-bf-file].bf-active{background:color-mix(in oklab,var(--color-primary) 12%,transparent);' +
 			'color:var(--or-accent-text,var(--color-primary))}';
@@ -279,11 +279,25 @@
 		const clamped = Math.max(25, Math.min(72, pct));
 		const value = clamped.toFixed(1) + '%';
 		document.documentElement.style.setProperty('--builder-split', value);
+		syncSplitter(clamped);
 		if (persist) {
 			try { localStorage.setItem(SPLIT_KEY, value); } catch (e) { /* private mode */ }
 		}
 		return clamped;
 	}
+
+	// The divider is a focusable separator: it must expose its position
+	// (aria-valuenow, the agent pane's share in percent) to assistive tech
+	function syncSplitter(pct) {
+		document.querySelectorAll('[data-bc-splitter]').forEach((divider) => {
+			divider.setAttribute('aria-valuenow', String(Math.round(pct)));
+		});
+	}
+
+	// The divider is rendered after this script runs and again by every
+	// swap of the session content
+	document.addEventListener('DOMContentLoaded', () => syncSplitter(currentSplit()));
+	document.addEventListener('htmx:after:swap', () => syncSplitter(currentSplit()));
 
 	function currentSplit() {
 		const raw = getComputedStyle(document.documentElement).getPropertyValue('--builder-split');

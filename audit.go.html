@@ -278,7 +278,7 @@
                               data-tip="Expand: all events for this request"
                               aria-label="Trace request {{ $e.rid }}"
                               href="{{ $.AppPath }}/audit?rid={{ $e.rid }}"
-                              hx-get="{{ $.AppPath }}/audit?rid={{ $e.rid }}"
+                              hx-get="{{ $.AppPath }}/audit?rid={{ $e.rid | urlquery }}"
                               hx-target="#audit-rows"
                               hx-swap="innerHTML"
                               hx-push-url="true"
@@ -338,7 +338,7 @@
                               href="{{ $.AppPath }}/apps/detail?path={{ $e.app_path }}"
                               data-tip="View app details"
                               aria-label="View details for {{ $e.app_path }}"
-                              class="inline-block text-primary text-xs opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-200 ml-0.5 tooltip tooltip-left"
+                              class="inline-block text-primary text-xs opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-200 w-3 ml-0.5 -mr-3.5 tooltip tooltip-left"
                               ><span aria-hidden="true">↗</span></a
                             >
                           {{ else if $e.app_path }}
@@ -358,8 +358,8 @@
                           {{ end }}
                         </td>
                         <td
-                          class="text-xs text-base-content/70 hidden lg:table-cell max-w-32 truncate{{ if $e.user_id }} tooltip tooltip-left{{ end }}"
-                          {{ if $e.user_id }}data-tip="{{ $e.user_id }}"{{ end }}>
+                          class="text-xs text-base-content/70 hidden lg:table-cell max-w-32 truncate"
+                          {{ if $e.user_id }}title="{{ $e.user_id }}"{{ end }}>
                           {{ $e.user_id }}
                         </td>
                         <td>

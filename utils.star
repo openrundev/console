@@ -11,6 +11,25 @@ def query_param(req, key):
     return req.Form.get(key)[0] if req.Form.get(key) else ""
 
 
+URL_SAFE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~/:@,*"
+HEX_DIGITS = "0123456789ABCDEF"
+
+
+def url_escape(value):
+    # Percent-encode a url query VALUE built in a handler (redirect targets,
+    # hx-get urls: html/template only escapes href/src style attributes).
+    # "/" and ":" stay readable, they are legal in a query; "&", "#", "+",
+    # "%", "?", "=" and spaces would otherwise split or truncate the query
+    out = []
+    for b in str(value).elem_ords():
+        ch = chr(b) if b < 128 else ""
+        if ch and ch in URL_SAFE_CHARS:
+            out.append(ch)
+        else:
+            out.append("%" + HEX_DIGITS[b // 16] + HEX_DIGITS[b % 16])
+    return "".join(out)
+
+
 def features():
     # Feature flags from the install params (params.star); mirror the
     # ENABLE_* flags in app.star which gate the routes and plugin permissions
@@ -124,23 +143,6 @@ def raw_kv_rows(req, field):
     return rows
 
 
-def parse_params_text(text):
-    # Parse a "KEY=value" per line textarea into a dict
-    params = {}
-    for line in text.split("\n"):
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if "=" not in line:
-            return None, 'invalid parameter line "%s", expected KEY=value' % line
-        parts = line.split("=", 1)
-        key = parts[0].strip()
-        if not key:
-            return None, 'invalid parameter line "%s", key is empty' % line
-        params[key] = parts[1].strip()
-    return params, ""
-
-
 def params_to_text(params):
     # Render a params dict back into KEY=value lines, sorted by key
     lines = []
@@ -171,6 +173,13 @@ def flash_result(data, error, ok, fail_prefix=""):
     return data
 
 
+def flash_error(data, message):
+    # A rebuilt page context with an error flash (see flash_result for the
+    # plugin error ordering rule)
+    data["FlashError"] = message
+    return data
+
+
 def sort_recent(items, time_key, tie_key):
     # Most recently updated entries first. Time values are time.time values
     # (or "" when unset, sorting last); the stable two-pass sort gives an
@@ -196,15 +205,6 @@ def human_size(size):
         return "%d.%d KB" % (size // 1024, (size % 1024) * 10 // 1024)
     mb = 1024 * 1024
     return "%d.%d MB" % (size // mb, (size % mb) * 10 // mb)
-
-
-def pct_num(text):
-    # "12.3%" -> 12, for radial progress values
-    text = (text or "").strip().rstrip("%")
-    if not text:
-        return 0
-    parts = text.split(".")
-    return int(parts[0]) if parts[0].isdigit() else 0
 
 
 def nonzero_time(t):

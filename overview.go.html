@@ -108,14 +108,12 @@
                         </span>
                       </div>
                       {{ if .BySpec }}
-                        <div
+                        <ul
                           class="mt-4 space-y-1.5"
-                          role="list"
                           aria-label="Apps by spec">
                           {{ range .BySpec }}
-                            <div
-                              class="flex items-center gap-2 text-xs w-full"
-                              role="listitem">
+                            <li
+                              class="flex items-center gap-2 text-xs w-full">
                               <span
                                 class="w-24 truncate text-left text-base-content/80"
                                 title="{{ .label }}"
@@ -131,9 +129,9 @@
                               <span class="w-8 text-right tabular-nums"
                                 >{{ .count }}</span
                               >
-                            </div>
+                            </li>
                           {{ end }}
-                        </div>
+                        </ul>
                       {{ else }}
                         <p class="mt-4 text-sm text-base-content/70">
                           No apps deployed yet
@@ -497,7 +495,7 @@
                                       false
                                     {{- end }}"
                                     hx-get="{{ $.AppPath }}/overview/activity"
-                                    hx-vals='{"scope": "{{ $scope }}"}'
+                                    hx-vals='{"scope": {{ $scope | toString | toJson }}}'
                                     hx-target="#ov-activity-body"
                                     hx-swap="innerHTML">
                                     {{ if eq $scope "system" }}
@@ -543,7 +541,7 @@
                                           class="text-xs whitespace-nowrap {{ if .is_error }}
                                             text-error
                                           {{ end }}">
-                                          {{ .operation }}
+                                          {{ .operation }}{{ if .is_error }}<span class="sr-only"> (failed)</span>{{ end }}
                                         </td>
                                         <td class="font-mono text-xs">
                                           <span
@@ -641,7 +639,11 @@
                            endpoint and the app actions MCP endpoint (on by
                            default, served while RBAC is enforced). The
                            names link their config pages -->
-                      {{ $cfg := and (index $.Data.Perms "feature:config") (index $.Data.Perms "config:read") }}
+                      {{/* a real bool: Perms only holds the permissions the user HAS, so
+                           "and" yields nil for a missing one and sprig ternary
+                           then aborts the page mid-render */}}
+                      {{ $cfg := false }}
+                      {{ if and (index $.Data.Perms "feature:config") (index $.Data.Perms "config:read") }}{{ $cfg = true }}{{ end }}
                       <section class="ov-tile ov-mini ov-mini-wide" aria-label="Remote API">
                         <div class="ov-label">Remote API</div>
                         <div class="flex flex-col gap-1.5 mt-1">

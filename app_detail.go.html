@@ -13,7 +13,7 @@
   {{ else }}
     {{ $ctx := . }}
     <div class="overflow-x-auto">
-      <table class="table table-sm" data-containers="{{ .Env }}">
+      <table class="table table-sm" aria-label="Containers" data-containers="{{ .Env }}">
         <thead>
           <tr>
             <th scope="col" class="w-8"><span class="sr-only">Details</span></th>
@@ -26,13 +26,7 @@
           {{ range .Rows }}
             <tr class="group hover:bg-base-200/60">
               <td class="w-8">
-                <a
-                  href="{{ $ctx.AppPath }}/containers/detail?id={{ .id }}"
-                  class="btn btn-xs btn-ghost btn-square tooltip tooltip-right"
-                  data-tip="Expand: container details, stats and logs"
-                  aria-label="View details for container {{ .name }}">
-                  {{ template "drilldown_icon" }}
-                </a>
+                {{ template "drilldown_link" (dict "Href" (print $ctx.AppPath "/containers/detail") "Key" "id" "Value" .id "Tip" "Expand: container details, stats and logs" "Label" (print "View details for container " .name)) }}
               </td>
               <td class="whitespace-nowrap">
                 <span class="badge badge-ghost badge-xs font-mono" data-kind
@@ -72,7 +66,7 @@
   {{ else }}
     {{ $ctx := . }}
     <div class="overflow-x-auto">
-      <table class="table table-sm">
+      <table class="table table-sm" aria-label="Versions">
         <thead>
           <tr>
             <th scope="col">Version</th>
@@ -125,7 +119,7 @@
                       {{ if index $ctx.Perms "app:update" }}
                         data-tip="Make v{{ .version }} the active {{ $ctx.Env }} version"
                         hx-post="{{ $ctx.AppPath }}/apps/detail/switch"
-                        hx-vals='{"path": "{{ $ctx.Path }}", "env": "{{ $ctx.Env }}", "version": "{{ .version }}"}'
+                        hx-vals='{"path": {{ $ctx.Path | toString | toJson }}, "env": {{ $ctx.Env | toString | toJson }}, "version": {{ .version | toString | toJson }}}'
                         hx-confirm="Switch {{ $ctx.Env }} of {{ $ctx.Path }} to v{{ .version }}?"
                         hx-target="#detail-content"
                         hx-swap="innerHTML"
@@ -176,8 +170,8 @@
             Dev
           </span>
         {{ else }}
-          {{ template "tab_button" (dict "Style" "box" "Kind" "env" "Value" "prod" "Label" "Production" "Active" (eq $env "prod") "Title" "Parameters, permissions, containers and versions of the production app" "Url" (print .AppPath "/apps/detail/envpanel?path=" .Data.Path "&env=prod") "Target" "#env-panel" "PushUrl" (print .AppPath "/apps/detail?path=" .Data.Path "&env=prod")) }}
-          {{ template "tab_button" (dict "Style" "box" "Kind" "env" "Value" "stage" "Label" "Staging" "Active" (eq $env "stage") "Title" (print "Parameters, permissions, containers and versions of the staging app" (ternary " - staging has changes not promoted to prod" "" (not (not .Data.App.staged_changes)))) "Url" (print .AppPath "/apps/detail/envpanel?path=" .Data.Path "&env=stage") "Target" "#env-panel" "PushUrl" (print .AppPath "/apps/detail?path=" .Data.Path "&env=stage") "Dot" (ternary "status-warning" "" (not (not .Data.App.staged_changes)))) }}
+          {{ template "tab_button" (dict "Style" "box" "Kind" "env" "Value" "prod" "Label" "Production" "Active" (eq $env "prod") "Title" "Parameters, permissions, containers and versions of the production app" "Url" (print .AppPath "/apps/detail/envpanel?path=" (urlquery .Data.Path) "&env=prod") "Target" "#env-panel" "PushUrl" (print .AppPath "/apps/detail?path=" (urlquery .Data.Path) "&env=prod")) }}
+          {{ template "tab_button" (dict "Style" "box" "Kind" "env" "Value" "stage" "Label" "Staging" "Active" (eq $env "stage") "Title" (print "Parameters, permissions, containers and versions of the staging app" (ternary " - staging has changes not promoted to prod" "" (not (not .Data.App.staged_changes)))) "Url" (print .AppPath "/apps/detail/envpanel?path=" (urlquery .Data.Path) "&env=stage") "Target" "#env-panel" "PushUrl" (print .AppPath "/apps/detail?path=" (urlquery .Data.Path) "&env=stage") "Dot" (ternary "status-warning" "" (not (not .Data.App.staged_changes))) "DotLabel" "has changes not promoted to prod") }}
         {{ end }}
       </div>
       <!-- Which environment the cards below describe -->
@@ -208,7 +202,7 @@
       <div
         role="alert"
         class="alert alert-vertical sm:alert-horizontal alert-warning alert-soft py-2 text-sm justify-items-start text-start">
-        <span aria-hidden="true">⚠</span>
+        {{ template "icon" (dict "Name" "alert-triangle" "Class" "w-4 h-4 shrink-0") }}
         <span
           >The app requests permissions which are not approved yet -
           it cannot serve requests until they are approved</span
@@ -217,7 +211,7 @@
           class="btn btn-xs btn-warning ml-auto transition-transform duration-150 active:scale-95 {{ if not (or (index .Data.Perms "app:approve") (index .Data.Perms "admin")) }}tooltip tooltip-left{{ end }}"
           {{ if or (index .Data.Perms "app:approve") (index .Data.Perms "admin") }}
             hx-post="{{ .AppPath }}/apps/detail/approve"
-            hx-vals='{"path": "{{ .Data.Path }}"}'
+            hx-vals='{"path": {{ .Data.Path | toString | toJson }}}'
             hx-confirm="Approve the requested plugin permissions for {{ .Data.Path }}?"
             hx-target="#detail-content"
             hx-swap="innerHTML"
@@ -332,7 +326,7 @@
     <div
       data-job-runs
       {{ if $runs.Active }}
-        hx-get="{{ .AppPath }}/apps/detail/jobs_runs?path={{ $path }}&job={{ $runs.Job }}&status={{ $runs.Status }}"
+        hx-get="{{ .AppPath }}/apps/detail/jobs_runs?path={{ $path | urlquery }}&job={{ $runs.Job | urlquery }}&status={{ $runs.Status | urlquery }}"
         hx-trigger="every 10s"
         hx-target="#job-runs"
         hx-swap="innerHTML"
@@ -344,7 +338,7 @@
         >
         <form
           class="ml-auto flex items-center gap-2"
-          hx-get="{{ .AppPath }}/apps/detail/jobs_runs?path={{ $path }}"
+          hx-get="{{ .AppPath }}/apps/detail/jobs_runs?path={{ $path | urlquery }}"
           hx-trigger="change"
           hx-target="#job-runs"
           hx-swap="innerHTML"
@@ -379,7 +373,7 @@
         </p>
       {{ else }}
         <div class="overflow-x-auto">
-          <table class="table table-sm">
+          <table class="table table-sm" aria-label="Job runs">
             <thead>
               <tr>
                 <th scope="col">Run</th>
@@ -410,7 +404,7 @@
                       {{ end }}
                     </div>
                     {{ if .message }}
-                      <p class="text-xs text-base-content/70 break-all max-w-md" title="{{ .message }}">
+                      <p class="text-xs text-base-content/70 break-words max-w-md" title="{{ .message }}">
                         {{ if gt (len .message) 160 }}{{ trunc 160 .message }}…{{ else }}{{ .message }}{{ end }}
                       </p>
                     {{ end }}
@@ -425,7 +419,7 @@
                   <td class="text-xs text-base-content/70 whitespace-nowrap tabular-nums hidden md:table-cell">
                     {{ if .duration }}{{ .duration }}{{ else }}-{{ end }}
                   </td>
-                  <td class="text-xs text-base-content/70 hidden lg:table-cell break-all">
+                  <td class="text-xs text-base-content/70 hidden lg:table-cell break-words">
                     {{ .actor }}
                   </td>
                   <td class="text-right whitespace-nowrap">
@@ -434,7 +428,7 @@
                         class="btn btn-xs btn-ghost text-primary tooltip tooltip-left"
                         data-tip="Show the output of this run"
                         aria-label="Logs of run {{ .id }}"
-                        hx-get="{{ $.AppPath }}/apps/detail/jobs_logs?path={{ $path }}&run={{ .id }}"
+                        hx-get="{{ $.AppPath }}/apps/detail/jobs_logs?path={{ $path | urlquery }}&run={{ .id | urlquery }}"
                         hx-target="#job-logs"
                         hx-swap="innerHTML show:top showTarget:#job-logs"
                         hx-indicator="#page-progress">
@@ -456,7 +450,7 @@
                           {{ if index $.Data.Perms "app:update" }}
                             data-tip="Cancel this run"
                             hx-post="{{ $.AppPath }}/apps/detail/jobs_cancel"
-                            hx-vals='{"path": "{{ $path }}", "tab": "jobs", "run": "{{ .id }}"}'
+                            hx-vals='{"path": {{ $path | toString | toJson }}, "tab": "jobs", "run": {{ .id | toString | toJson }}}'
                             hx-confirm="Cancel run {{ .id }} of job {{ .job }}?"
                             hx-target="#detail-content"
                             hx-swap="innerHTML"
@@ -575,7 +569,7 @@
         </p>
       {{ else }}
         <div class="overflow-x-auto">
-          <table class="table table-sm" data-jobs>
+          <table class="table table-sm" aria-label="Jobs" data-jobs>
             <thead>
               <tr>
                 <th scope="col">Job</th>
@@ -635,8 +629,8 @@
                       <span class="text-xs text-base-content/70 tooltip tooltip-right" data-tip="requires app:read_detail">-</span>
                     {{ else }}
                     <span
-                      class="font-mono text-xs inline-block max-w-56 truncate align-bottom tooltip tooltip-right"
-                      data-tip="{{ if .is_run }}Starlark function {{ .executor }} (called in the OpenRun process){{ else }}{{ .executor }}{{ end }}"
+                      class="font-mono text-xs inline-block max-w-56 truncate align-bottom"
+                      title="{{ if .is_run }}Starlark function {{ .executor }} (called in the OpenRun process){{ else }}{{ .executor }}{{ end }}"
                       >{{ .executor }}</span
                     >
                     {{ end }}
@@ -669,7 +663,7 @@
                       <button
                         class="inline-flex items-center gap-1.5 text-xs link link-hover"
                         title="Show the output of run {{ .last_run.id }}"
-                        hx-get="{{ $.AppPath }}/apps/detail/jobs_logs?path={{ $path }}&run={{ .last_run.id }}"
+                        hx-get="{{ $.AppPath }}/apps/detail/jobs_logs?path={{ $path | urlquery }}&run={{ .last_run.id | urlquery }}"
                         hx-target="#job-logs"
                         hx-swap="innerHTML show:top showTarget:#job-logs"
                         hx-indicator="#page-progress">
@@ -697,7 +691,7 @@
                         class="btn btn-xs btn-ghost tooltip tooltip-left"
                         data-tip="Runs of this job"
                         aria-label="Runs of job {{ .name }}"
-                        hx-get="{{ $.AppPath }}/apps/detail/jobs_runs?path={{ $path }}&job={{ .name }}"
+                        hx-get="{{ $.AppPath }}/apps/detail/jobs_runs?path={{ $path | urlquery }}&job={{ .name | urlquery }}"
                         hx-target="#job-runs"
                         hx-swap="innerHTML show:top showTarget:#job-runs"
                         hx-indicator="#page-progress">
@@ -850,7 +844,9 @@
             {{ template "hamburger" . }}
             <div>
               {{ template "page_title" (dict "Title" "Apps" "Help" .Data.HelpUrl) }}
-              <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0"><ul class="flex-wrap whitespace-normal"><li><a href="{{ .AppPath }}/apps">Apps</a></li><li class="font-mono break-all">{{ .Data.Path }}</li></ul></nav>
+              {{ template "breadcrumbs" (dict "Wrap" true "Items" (list
+                (dict "Label" "Apps" "Href" (print .AppPath "/apps"))
+                (dict "Label" .Data.Path "Mono" true "Break" true))) }}
               <h2 class="text-xl font-medium font-mono break-all">{{ .Data.Path }}</h2>
               <p class="page-desc text-sm text-base-content/70">
                 {{ if .Data.App }}
@@ -905,7 +901,7 @@
                           {{ if index .Data.Perms "app:promote" }}
                             data-tip="Push the staging version to prod"
                             hx-post="{{ .AppPath }}/apps/detail/promote"
-                            hx-vals='{"path": "{{ .Data.Path }}"}'
+                            hx-vals='{"path": {{ .Data.Path | toString | toJson }}}'
                             hx-confirm="Promote staged changes of {{ .Data.Path }} to prod?"
                             hx-target="#detail-content"
                             hx-swap="innerHTML"
@@ -921,7 +917,7 @@
                     {{ if and (not .Data.App.is_dev) (index .Data.Perms "feature:builder") }}
                       <li {{ if not (index .Data.Perms "builder:create") }}class="menu-disabled"{{ end }}>
                         <a
-                          href="{{ .AppPath }}/builder/create?edit={{ .Data.Path }}"
+                          {{ if index .Data.Perms "builder:create" }}href="{{ .AppPath }}/builder/create?edit={{ .Data.Path }}"{{ end }}
                           class="tooltip tooltip-left"
                           {{ if not (index .Data.Perms "builder:create") }}
                             data-tip="requires builder:create" aria-disabled="true" tabindex="-1"
@@ -937,7 +933,7 @@
                     {{ end }}
                     <li {{ if not (index .Data.Perms "app:update") }}class="menu-disabled"{{ end }}>
                       <a
-                        href="{{ .AppPath }}/apps/update?path={{ .Data.Path }}"
+                        {{ if index .Data.Perms "app:update" }}href="{{ .AppPath }}/apps/update?path={{ .Data.Path }}"{{ end }}
                         class="tooltip tooltip-left"
                         {{ if not (index .Data.Perms "app:update") }}
                           data-tip="requires app:update" aria-disabled="true" tabindex="-1"
@@ -954,7 +950,7 @@
                         {{ if index .Data.Perms "app:delete" }}
                           data-tip="Delete app"
                           hx-post="{{ .AppPath }}/apps/detail/delete"
-                          hx-vals='{"path": "{{ .Data.Path }}"}'
+                          hx-vals='{"path": {{ .Data.Path | toString | toJson }}}'
                           hx-confirm="Delete {{ .Data.Path }}? This deletes the prod, staging and preview apps, plus any auto bindings with their database objects and data."
                           hx-target="#detail-content"
                           hx-swap="innerHTML"
@@ -992,7 +988,7 @@
                 "PostUrl" (print .AppPath "/apps/detail/promote")
                 "Target" "#detail-content"
                 "StageUrl" .Data.App.stage_url
-                "KeepHref" (print .AppPath "/apps/detail?path=" .Data.Path)
+                "KeepHref" (print .AppPath "/apps/detail?path=" (urlquery .Data.Path))
                 "Perms" .Data.Perms)
             }}
           {{ end }}
@@ -1004,25 +1000,25 @@
                  ?tab= keeps every view shareable -->
             {{ $tab := .Data.Tab }}
             <div role="group" aria-label="App detail views" class="tabs tabs-box w-fit mb-1">
-              {{ template "tab_button" (dict "Style" "box" "Value" "overview" "Label" "Overview" "Active" (eq $tab "overview") "Url" (print .AppPath "/apps/detail?path=" .Data.Path "&tab=overview") "Target" "#detail-content") }}
+              {{ template "tab_button" (dict "Style" "box" "Value" "overview" "Label" "Overview" "Active" (eq $tab "overview") "Url" (print .AppPath "/apps/detail?path=" (urlquery .Data.Path) "&tab=overview") "Target" "#detail-content") }}
               {{/* Config, Compare and Files show the app's configuration,
                 versions and source: app:read_detail only (app:read gets the
                 Overview and, for apps with jobs, the Jobs list) */}}
               {{ if index .Data.Perms "app:read_detail" }}
-                {{ template "tab_button" (dict "Style" "box" "Value" "config" "Label" "Config" "Active" (eq $tab "config") "Title" "The app's declarative config; shows the staging changes when staging differs" "Url" (print .AppPath "/apps/detail?path=" .Data.Path "&tab=config") "Target" "#detail-content") }}
+                {{ template "tab_button" (dict "Style" "box" "Value" "config" "Label" "Config" "Active" (eq $tab "config") "Title" "The app's declarative config; shows the staging changes when staging differs" "Url" (print .AppPath "/apps/detail?path=" (urlquery .Data.Path) "&tab=config") "Target" "#detail-content") }}
                 {{ if .Data.App.is_dev }}
                   {{ template "tab_button" (dict "Style" "box" "Label" "Compare" "Disabled" true "Title" "dev apps serve from source - versions are not tracked") }}
                   {{ template "tab_button" (dict "Style" "box" "Label" "Files" "Disabled" true "Title" "dev apps serve from source - versions are not tracked") }}
                 {{ else }}
-                  {{ template "tab_button" (dict "Style" "box" "Value" "compare" "Label" "Compare" "Active" (eq $tab "compare") "Title" "Compare any two versions as config diffs" "Url" (print .AppPath "/apps/detail?path=" .Data.Path "&tab=compare") "Target" "#detail-content") }}
-                  {{ template "tab_button" (dict "Style" "box" "Value" "files" "Label" "Files" "Active" (eq $tab "files") "Title" "Browse the files of any version" "Url" (print .AppPath "/apps/detail?path=" .Data.Path "&tab=files") "Target" "#detail-content") }}
+                  {{ template "tab_button" (dict "Style" "box" "Value" "compare" "Label" "Compare" "Active" (eq $tab "compare") "Title" "Compare any two versions as config diffs" "Url" (print .AppPath "/apps/detail?path=" (urlquery .Data.Path) "&tab=compare") "Target" "#detail-content") }}
+                  {{ template "tab_button" (dict "Style" "box" "Value" "files" "Label" "Files" "Active" (eq $tab "files") "Title" "Browse the files of any version" "Url" (print .AppPath "/apps/detail?path=" (urlquery .Data.Path) "&tab=files") "Target" "#detail-content") }}
                 {{ end }}
               {{ end }}
               {{/* Jobs: only for apps that have jobs (the tab stays while
                 it is the active view, e.g. a run link of an app whose
                 jobs were since removed - the run history outlives them) */}}
               {{ if or .Data.App.job_count (eq $tab "jobs") }}
-                {{ template "tab_button" (dict "Style" "box" "Value" "jobs" "Label" "Jobs" "Active" (eq $tab "jobs") "Title" "The app's jobs (scheduled, manual and deploy gates), their runs and output" "Url" (print .AppPath "/apps/detail?path=" .Data.Path "&tab=jobs") "Target" "#detail-content") }}
+                {{ template "tab_button" (dict "Style" "box" "Value" "jobs" "Label" "Jobs" "Active" (eq $tab "jobs") "Title" "The app's jobs (scheduled, manual and deploy gates), their runs and output" "Url" (print .AppPath "/apps/detail?path=" (urlquery .Data.Path) "&tab=jobs") "Target" "#detail-content") }}
               {{ end }}
             </div>
 
@@ -1162,7 +1158,7 @@
                         <span class="badge badge-ghost badge-xs">{{ .Data.App.mcp_source }}</span>
                       {{ end }}
                       {{ if and (index .Data.Perms "feature:config") (index .Data.Perms "config:read") }}
-                        <a href="{{ .AppPath }}/config/mcp" class="link">connect a client →</a>
+                        <a href="{{ .AppPath }}/config/mcp" class="link">connect a client <span aria-hidden="true">→</span></a>
                       {{ end }}
                     </span>
                   {{ else if .Data.App.mcp_disabled }}
@@ -1204,7 +1200,7 @@
                        nothing for apps without a replicated binding -->
                   <div
                     class="contents"
-                    hx-get="{{ $.AppPath }}/apps/detail/replication?path={{ .Data.Path }}"
+                    hx-get="{{ $.AppPath }}/apps/detail/replication?path={{ .Data.Path | urlquery }}"
                     hx-trigger="load"
                     hx-swap="innerHTML">
                     {{ block "app_repl_status" $ }}
@@ -1229,7 +1225,7 @@
                                     >{{ template "time_ago" .last_sync }}</span
                                   >
                                 {{ end }}
-                                <span class="text-base-content/70">→</span>
+                                <span class="text-base-content/70" aria-hidden="true">→</span>
                               </a>
                             {{ else }}
                               <span
@@ -1293,7 +1289,7 @@
             <div
               id="env-panel"
               class="space-y-4 pt-2"
-              hx-get="{{ .AppPath }}/apps/detail/envpanel?path={{ .Data.Path }}&env={{ .Data.PanelEnv }}"
+              hx-get="{{ .AppPath }}/apps/detail/envpanel?path={{ .Data.Path | urlquery }}&env={{ .Data.PanelEnv | urlquery }}"
               hx-trigger="load"
               hx-swap="innerHTML">
               <div class="skeleton h-10 w-56"></div>

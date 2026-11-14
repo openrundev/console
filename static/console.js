@@ -253,6 +253,9 @@ class SecretInput extends HTMLElement {
 
 	fileChosen(fileInput) {
 		const file = fileInput.files && fileInput.files[0];
+		// Reset the selection: picking the same file again after a cancelled
+		// or failed store must fire change again
+		fileInput.value = '';
 		if (!file) {
 			return;
 		}
@@ -974,25 +977,55 @@ function copyDiffPane(button) {
 			lines.push(text.textContent);
 		}
 	});
-	navigator.clipboard.writeText(lines.join('\n') + '\n').then(() => {
-		const original = button.innerText;
-		button.innerText = 'Copied';
-		setTimeout(() => {
-			button.innerText = original;
-		}, 1200);
+	copyText(button, lines.join('\n') + '\n');
+}
+
+// Write a text to the clipboard. navigator.clipboard only exists in secure
+// contexts (https, localhost): a console reached over plain http falls
+// back to a hidden textarea + execCommand
+function writeClipboard(text) {
+	if (navigator.clipboard && navigator.clipboard.writeText) {
+		return navigator.clipboard.writeText(text);
+	}
+	return new Promise((resolve, reject) => {
+		const area = document.createElement('textarea');
+		area.value = text;
+		area.setAttribute('readonly', '');
+		area.style.position = 'fixed';
+		area.style.opacity = '0';
+		document.body.appendChild(area);
+		area.select();
+		let ok = false;
+		try {
+			ok = document.execCommand('copy');
+		} catch (e) {
+			ok = false;
+		}
+		area.remove();
+		if (ok) {
+			resolve();
+		} else {
+			reject(new Error('copy failed'));
+		}
 	});
 }
 
 // Copy a text to the clipboard with a "Copied" flash on the button (the
 // app detail MCP url, the MCP page commands)
 function copyText(button, text) {
-	navigator.clipboard.writeText(text).then(() => {
-		const original = button.innerText;
+	writeClipboard(text).then(() => {
+		// The label is remembered once: a second click during the flash
+		// would otherwise capture "Copied" as the label to restore
+		if (button.dataset.copyLabel === undefined) {
+			button.dataset.copyLabel = button.innerText;
+		}
 		button.innerText = 'Copied';
-		setTimeout(() => {
-			button.innerText = original;
+		clearTimeout(button.copyTimer);
+		button.copyTimer = setTimeout(() => {
+			button.innerText = button.dataset.copyLabel;
+			delete button.dataset.copyLabel;
 		}, 1200);
-	});
+	}).catch(() => showApiError('Could not copy to the clipboard'));
 }
 
 // Copy the command of the nearest command row (command_row define)
@@ -1010,6 +1043,14 @@ function copyCommand(button) {
 // rewrite the [data-mcp-cmd] commands. A login equal to the server default
 // and an empty/"all" glob stay off the url: a bare url is what the docs
 // show, the params only when they change the view
+// A query value of the generated MCP url: percent-encoded (the commands
+// quote the url, so "&", "#", spaces and quotes must not appear raw) with
+// the path glob characters "/" and ":" left readable
+function mcpQueryValue(value) {
+	return encodeURIComponent(value).replace(/%2F/g, '/').replace(/%3A/g, ':')
+		.replace(/['!()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
 function updateMcpBuilder(builder) {
 	const base = builder.getAttribute('data-mcp-base') || '';
 	const defaultAuth = builder.getAttribute('data-mcp-default-auth') || '';
@@ -1018,12 +1059,12 @@ function updateMcpBuilder(builder) {
 	const apps = builder.querySelector('[name=mcp_apps]');
 	const params = [];
 	if (login && login.value && login.value !== defaultAuth) {
-		params.push('auth=' + login.value);
+		params.push('auth=' + mcpQueryValue(login.value));
 	}
 	if (apps) {
 		const glob = apps.value.trim();
 		if (glob && glob !== 'all') {
-			params.push('apps=' + glob);
+			params.push('apps=' + mcpQueryValue(glob));
 		}
 	}
 	const url = params.length ? base + '?' + params.join('&') : base;
@@ -1040,8 +1081,22 @@ function updateMcpBuilder(builder) {
 	});
 }
 
-function wireMcpBuilders(root) {
-	const scope = root && root.querySelectorAll ? root : document;
+// The node to rescan after a swap: the swap target, or the whole document
+// when an outerHTML swap replaced it (ctx.target is then the detached old
+// node and the new content would be missed). The scans are idempotent
+function swapScope(event) {
+	const target = event.detail.ctx?.target;
+	return target && target.isConnected ? target : document;
+}
+
+// Run a scan over the document at page load and over the swapped content
+// after every htmx swap. fn receives the node to scan
+function onContent(fn) {
+	document.addEventListener('DOMContentLoaded', () => fn(document));
+	document.addEventListener('htmx:after:swap', (event) => fn(swapScope(event)));
+}
+
+function wireMcpBuilders(scope) {
 	scope.querySelectorAll('[data-mcp-builder]:not([data-wired])').forEach((builder) => {
 		builder.setAttribute('data-wired', 'true');
 		builder.addEventListener('input', () => updateMcpBuilder(builder));
@@ -1049,8 +1104,7 @@ function wireMcpBuilders(root) {
 		updateMcpBuilder(builder);
 	});
 }
-document.addEventListener('DOMContentLoaded', () => wireMcpBuilders());
-document.addEventListener('htmx:after:swap', (event) => wireMcpBuilders(event.detail.ctx?.target));
+onContent(wireMcpBuilders);
 
 // Table scroll wrappers (.overflow-x-auto around a table) clip tooltip
 // bubbles at their top and bottom edge, because overflow-x:auto makes the
@@ -1076,11 +1130,10 @@ window.addEventListener('resize', () => requestAnimationFrame(fitTableWrappers))
 // highlight.js (loaded by the detail page for the files explorer) colors
 // them line by line - export output never spans lines. Runs on page load
 // and again after HTMX swaps (tab switches, compare select changes).
-function highlightConfigPanes(root) {
+function highlightConfigPanes(scope) {
 	if (!window.hljs) {
 		return;
 	}
-	const scope = root && root.querySelectorAll ? root : document;
 	scope.querySelectorAll('.diff-code .diff-tx:not([data-hl])').forEach((el) => {
 		el.setAttribute('data-hl', 'true');
 		const text = el.textContent;
@@ -1090,5 +1143,4 @@ function highlightConfigPanes(root) {
 		el.innerHTML = window.hljs.highlight(text, { language: 'python', ignoreIllegals: true }).value;
 	});
 }
-document.addEventListener('DOMContentLoaded', () => highlightConfigPanes());
-document.addEventListener('htmx:after:swap', (event) => highlightConfigPanes(event.detail.ctx?.target));
+onContent(highlightConfigPanes);

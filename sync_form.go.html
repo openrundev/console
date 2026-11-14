@@ -8,14 +8,9 @@
             {{ template "hamburger" . }}
             <div>
               {{ template "page_title" (dict "Title" "Syncs" "Help" .Data.HelpUrl) }}
-              <nav
-                aria-label="Breadcrumb"
-                class="breadcrumbs text-xs text-base-content/70 p-0">
-                <ul>
-                  <li><a href="{{ .AppPath }}/syncs">Syncs</a></li>
-                  <li>new source</li>
-                </ul>
-              </nav>
+              {{ template "breadcrumbs" (dict "Items" (list
+                (dict "Label" "Syncs" "Href" (print .AppPath "/syncs"))
+                (dict "Label" "new source"))) }}
               <h2 class="text-xl font-semibold">Add sync source</h2>
               <p class="page-desc text-sm text-base-content/70">
                 Apps declared in the source are created and kept updated

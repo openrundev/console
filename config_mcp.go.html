@@ -24,13 +24,9 @@
               {{ template "hamburger" . }}
               <div>
                 {{ template "page_title" (dict "Title" "Configuration" "Help" .Data.HelpUrl) }}
-                <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0">
-                  <ul>
-                    <li>
-                      <a href="{{ .AppPath }}/config">Configuration</a>
-                    </li>
-                    <li>{{ .Data.PageTitle }}</li>
-                  </ul></nav>
+                {{ template "breadcrumbs" (dict "Items" (list
+                  (dict "Label" "Configuration" "Href" (print .AppPath "/config"))
+                  (dict "Label" .Data.PageTitle))) }}
                 <h2 class="text-xl font-semibold">{{ .Data.PageTitle }}</h2>
                 <p class="page-desc text-sm text-base-content/70">
                   Connect Claude Code, Codex and other AI clients to this server
@@ -168,8 +164,8 @@
               </div>
               <div class="card-body p-4 gap-4">
                 {{ if and $api $appsOn (not $appsServed) }}
-                  <div role="alert" class="alert alert-warning alert-soft py-2 text-sm" data-mcp-apps-off>
-                    <span aria-hidden="true">!</span>
+                  <div role="status" class="alert alert-warning alert-soft py-2 text-sm" data-mcp-apps-off>
+                    {{ template "icon" (dict "Name" "alert-triangle" "Class" "w-4 h-4 shrink-0") }}
                     <span>
                       Not served while
                       <span class="font-mono">security.unsafe_disable_rbac</span>
@@ -254,7 +250,7 @@
                             <th scope="col">App</th>
                             <th scope="col">Actions</th>
                             <th scope="col" class="hidden sm:table-cell">Own endpoint</th>
-                            <th scope="col" class="text-right"></th>
+                            <th scope="col" class="text-right"><span class="sr-only">Links</span></th>
                           </tr>
                         </thead>
                         <tbody>
@@ -277,9 +273,9 @@
                                 {{ end }}
                               </td>
                               <td class="text-right whitespace-nowrap text-xs">
-                                <a href="{{ $.AppPath }}/actions?query={{ .path }}" class="link link-hover">actions</a>
+                                <a href="{{ $.AppPath }}/actions?query={{ .path }}" class="link link-hover" aria-label="Actions of {{ .path }}">actions</a>
                                 {{ if .can_read }}
-                                  · <a href="{{ $.AppPath }}/apps/detail?path={{ .path }}" class="link link-hover">detail</a>
+                                  · <a href="{{ $.AppPath }}/apps/detail?path={{ .path }}" class="link link-hover" aria-label="App detail of {{ .path }}">detail</a>
                                 {{ end }}
                               </td>
                             </tr>

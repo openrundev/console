@@ -145,13 +145,7 @@
                                 class="group hover:bg-base-200/60"
                                 data-action="{{ .tool }}">
                                 <td class="w-8">
-                                  <a
-                                    href="{{ $.AppPath }}/actions/detail?path={{ .app_path }}&action={{ .tool }}"
-                                    class="btn btn-xs btn-ghost btn-square tooltip tooltip-right"
-                                    data-tip="Expand: params, description and runs"
-                                    aria-label="View details of action {{ .name }} of {{ .app_path }}">
-                                    {{ template "drilldown_icon" }}
-                                  </a>
+                                  {{ template "drilldown_link" (dict "Href" (print $.AppPath "/actions/detail") "Key" "path" "Value" .app_path "Key2" "action" "Value2" .tool "Tip" "Expand: params, description and runs" "Label" (print "View details of action " .name " of " .app_path)) }}
                                 </td>
                                 <td>
                                   <a

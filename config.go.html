@@ -53,6 +53,7 @@
                           {{ end }}
                           <a
                             href="{{ $.AppPath }}/config/{{ .page }}"
+                            aria-label="Manage {{ .title }}"
                             class="btn btn-xs btn-outline ml-auto">
                             Manage
                           </a>
@@ -76,7 +77,7 @@
                     class="px-4 py-2.5 border-b border-base-300 flex items-center gap-2">
                     <h2 class="text-sm font-medium">History</h2>
                     <span class="text-xs text-base-content/70"
-                      >{{ len .Data.History }} config versions - restoring
+                      >{{ template "count" (dict "N" (len .Data.History) "One" "config version") }} - restoring
                       creates a new version</span
                     >
                   </div>
@@ -120,6 +121,7 @@
                                 <a
                                   href="{{ $.AppPath }}/config/history?version={{ $h.version_id }}"
                                   class="btn btn-xs btn-ghost tooltip tooltip-left"
+                                  aria-label="View config version {{ $h.version_id }}"
                                   data-tip="View this config snapshot as JSON">
                                   view
                                 </a>
@@ -128,12 +130,8 @@
                                     class="btn btn-xs btn-ghost text-primary {{ if not (index $.Data.Perms "config:update") }}tooltip tooltip-left{{ end }}"
                                     {{ if index $.Data.Perms "config:update" }}
                                       hx-post="{{ $.AppPath }}/config/action"
-                                      hx-vals='{"action": "restore",
-                                      "restore_version": "{{ $h.version_id }}"}'
-                                      hx-confirm="Restore the full configuration
-                                      (RBAC and dynamic entries) from this
-                                      snapshot? It is validated and written as a
-                                      new version." hx-target="#config-content"
+                                      hx-vals='{"action": "restore", "restore_version": {{ $h.version_id | toString | toJson }}}'
+                                      hx-confirm="Restore the full configuration (RBAC and dynamic entries) from this snapshot? It is validated and written as a new version." hx-target="#config-content"
                                       hx-swap="innerHTML"
                                       hx-disable="this"
                                       hx-indicator="#page-progress"
@@ -186,6 +184,7 @@
                         {{ end }}
                         <a
                           href="{{ .AppPath }}/config/rbac"
+                          aria-label="Manage RBAC"
                           class="btn btn-xs btn-outline ml-auto">
                           Manage
                         </a>

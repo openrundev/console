@@ -48,6 +48,7 @@
    containers page filter/show-stopped labels) */
 .label {
   color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+  min-width: 0; /* see "Mobile" below: no min-content floor */
 }
 
 /* Row actions and hover-revealed links are dimmed/hidden until the row is
@@ -309,26 +310,36 @@ html[data-signin-dismissed] #signin-strip {
 :root {
   --or-accent-text: #007700; /* light default, 5.7:1 on white */
   --or-error-text: #c02827; /* soft error badge text, 4.9:1 (brand error #d3302f is 4.46) */
+  /* number/literal tokens in code panes: the accent #009a66 is 3.6:1 on white */
+  --or-code-num: #00754e; /* 5.7:1 on white, 5.1:1 on the code pane fill */
   /* inactive tabs: daisyui dims them below 4.5:1 in both themes */
   --or-tab-dim: color-mix(in srgb, var(--color-base-content) 80%, transparent);
 }
 :root[data-theme="openrun-dark"] {
   --or-accent-text: var(--color-primary); /* 6.8:1 on the dark card */
   --or-error-text: var(--color-error);
+  --or-code-num: var(--color-accent);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="openrun-light"]) {
     --or-accent-text: var(--color-primary);
     --or-error-text: var(--color-error);
+    --or-code-num: var(--color-accent);
   }
 }
 .text-primary {
   color: var(--or-accent-text);
 }
 .badge-soft.badge-primary,
-.badge-soft.badge-secondary, /* RBAC grant role badges: brand green 2.8:1 on dark */
-.btn-soft.btn-primary {
+.badge-soft.badge-secondary /* RBAC grant role badges: brand green 2.8:1 on dark */ {
   color: var(--or-accent-text);
+}
+/* Soft primary buttons: the readable green only at REST, through daisyui's
+   own hook. A plain (unlayered) color rule also won over the layered
+   hover/active state, which fills the button with the brand green - the
+   label then sat green on green */
+.btn-soft.btn-primary {
+  --btn-rest-fg: var(--or-accent-text);
 }
 .badge-soft.badge-error,
 .alert-soft.alert-error {
@@ -370,7 +381,8 @@ html[data-signin-dismissed] #signin-strip {
    Disabled anchors must omit href in their markup; this rule restores
    pointer events and does not itself prevent anchor navigation. */
 button.tooltip:disabled,
-a.tooltip.btn-disabled {
+a.tooltip.btn-disabled,
+.menu li.menu-disabled > a.tooltip:not([href]) {
   pointer-events: auto;
   cursor: not-allowed;
 }
@@ -393,19 +405,11 @@ a.tooltip.btn-disabled {
    Grid/flex items default to min-width:auto, so a wide table propagates
    its min-content width through .card / .drawer-content up to the page
    (the body scrolls sideways) instead of scrolling inside its own
-   .overflow-x-auto container. Zero the floor on the standard containers.
-   And daisyui keeps .label-text-alt on one line - long field helper text
-   must wrap. */
+   .overflow-x-auto container. Zero the floor on the standard containers
+   (.label has it with its color rule above). */
 .drawer-content,
 .card,
 .card-body {
-  min-width: 0;
-}
-.label {
-  min-width: 0;
-}
-.label-text-alt {
-  white-space: normal;
   min-width: 0;
 }
 
@@ -456,23 +460,8 @@ button.tooltip[hx-disable][disabled]::after {
    flight. CSS dims the submit buttons and blocks pointer clicks; it does
    not disable keyboard submission. The clicked button (marked .btn-inflight
    by console.js from the submit event's submitter - CSS alone cannot tell
-   Validate from Create) shows the shared inline spinner (btn-spin
-   keyframes in style.css). */
-form.htmx-request button[type="submit"] {
-  pointer-events: none;
-  opacity: 0.75;
-}
-.btn-inflight::before {
-  content: "";
-  display: inline-block;
-  width: 0.7em;
-  height: 0.7em;
-  flex: none;
-  border-radius: 9999px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  animation: btn-spin 0.5s linear infinite;
-}
+   Validate from Create) shows the shared inline spinner. Both rules live
+   with the button spinner in style.css ("In-flight actions"). */
 
 /* ---- Badges: grow with wrapped text -------------------------------------
    daisyui pins the badge pill to a one-line height (height: var(--size)),
@@ -633,10 +622,8 @@ builder-chat .bc-tool-title {
   [aria-label="Filter containers by type"] > .btn {
     padding-inline: 0.5rem;
   }
-}
-/* On a phone the minis pair up: an odd one out takes the full row instead
-   of sitting beside an empty cell */
-@media (max-width: 39.9375rem) {
+  /* The overview minis pair up: an odd one out takes the full row instead
+     of sitting beside an empty cell */
   .ov-minis > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
@@ -700,7 +687,7 @@ builder-chat .bc-tool-title {
 }
 .ov-label {
   font-size: 0.7rem;
-  font-weight: 700;
+  font-weight: 600; /* the heaviest weight both label faces ship */
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--color-base-content) 70%, transparent);
@@ -816,7 +803,6 @@ builder-chat .bc-tool-title {
 .diff-code .hljs-comment,
 .diff-code .hljs-quote {
   color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
-  font-style: italic;
 }
 .diff-code .hljs-keyword,
 .diff-code .hljs-meta,
@@ -831,7 +817,7 @@ builder-chat .bc-tool-title {
 }
 .diff-code .hljs-number,
 .diff-code .hljs-literal {
-  color: var(--color-accent);
+  color: var(--or-code-num);
 }
 .diff-code .hljs-built_in {
   color: var(--color-warning);

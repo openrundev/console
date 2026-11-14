@@ -23,6 +23,11 @@
 
 	/* ---------- injected styles: message animations, typing indicator ---------- */
 
+	// The unsent composer text, saved when a swap of #session-content
+	// removes the element and the composer, restored by the new element's
+	// init
+	let pendingDraft = null;
+
 	function injectStyle() {
 		if (document.getElementById('builder-chat-style')) return;
 		const css =
@@ -203,7 +208,25 @@
 			// Enter sends, Shift+Enter inserts a newline (chat convention)
 			const area = this.composer && this.composer.querySelector('textarea[name=message]');
 			if (area) {
+				// A draft carried over a refresh of the session content (saved
+				// by the replaced element's disconnectedCallback)
+				if (pendingDraft && pendingDraft.url === location.pathname + location.search && !area.value) {
+					area.value = pendingDraft.text;
+					if (pendingDraft.focused && !area.disabled) {
+						area.focus();
+						area.setSelectionRange(area.value.length, area.value.length);
+					}
+				}
+				pendingDraft = null;
+				// document.activeElement is already gone when the element is
+				// disconnected: track the composer focus for the restore
+				this.areaFocused = document.activeElement === area;
+				area.addEventListener('focus', () => { this.areaFocused = true; });
+				area.addEventListener('blur', () => { this.areaFocused = false; });
 				area.addEventListener('keydown', (e) => {
+					// Enter while an IME composition is open confirms the
+					// composition, it must not send the half-typed message
+					if (e.isComposing || e.keyCode === 229) return;
 					if (e.key === 'Enter' && !e.shiftKey) {
 						e.preventDefault();
 						const btn = this.composer.querySelector('button[type=submit]');
@@ -228,6 +251,14 @@
 		}
 
 		disconnectedCallback() {
+			// A swap of the session content is removing this element and the
+			// composer: save the unsent text as it is NOW. Capturing earlier
+			// (when the refresh is requested) restored a follow-up which was
+			// sent while the refresh was in flight, ready to be sent twice
+			const area = this.composer && this.composer.querySelector('textarea[name=message]');
+			pendingDraft = area && area.value
+				? { url: location.pathname + location.search, text: area.value, focused: !!this.areaFocused }
+				: null;
 			if (this.aborter) this.aborter.abort();
 			document.body.removeEventListener('htmx:after:request', this.onAfterRequest);
 			document.body.removeEventListener('click', this.onRefreshClick);
@@ -450,7 +481,7 @@
 					// stopped/limited turn just goes quiet mid-thought
 					if (event.stop_reason === 'cancelled') {
 						this.markToolsCancelled();
-						this.appendChip('Turn stopped', 'text-base-content/50 text-xs');
+						this.appendChip('Turn stopped', 'text-base-content/70 text-xs');
 					} else if (event.stop_reason === 'refusal') {
 						// the agent drops the refused prompt from its context
 						this.appendChip('The agent declined to continue; the last message is not part of its context - rephrase it', 'text-error text-xs');
@@ -460,7 +491,9 @@
 							' limit - send a message to continue', 'text-warning text-xs');
 					}
 					this.refreshPreview();
-					// pick up preview creation / status changes
+					// pick up preview creation / status changes (the refresh
+					// replaces this element and the composer: the draft is
+					// carried over by disconnectedCallback)
 					if (window.htmx) window.htmx.trigger('#session-content', 'builder-turn-done');
 					break;
 				case 'error':
@@ -507,6 +540,7 @@
 							// The sandbox is gone (stopped/reaped between render
 							// and connect). Show a clean resume hint, not the
 							// raw "no running sandbox" error
+							this.endTurn(); // no turn_done will arrive: unlock the composer
 							this.setStatus(/no running sandbox/.test(line)
 								? 'Sandbox stopped - resume to continue'
 								: line);
@@ -526,6 +560,7 @@
 			if (this.failures <= 2 && document.contains(this)) {
 				setTimeout(() => { if (document.contains(this)) this.connect(); }, 2000 * this.failures);
 			} else {
+				this.endTurn(); // no turn_done will arrive: unlock the composer
 				this.setStatus('Live updates disconnected - the sandbox may be stopped');
 			}
 		}

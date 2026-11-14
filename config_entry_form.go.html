@@ -11,25 +11,11 @@
             {{ template "hamburger" . }}
             <div>
               {{ template "page_title" (dict "Title" "Configuration" "Help" .Data.HelpUrl) }}
-              <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0">
-                <ul>
-                  <li>
-                    <a href="{{ .AppPath }}/config">Configuration</a>
-                  </li>
-                  <li>
-                    <a href="{{ .AppPath }}{{ .Data.ReturnPath }}">{{ .Data.Meta.title }}</a>
-                  </li>
-                  <li>
-                    {{ if .Data.IsEdit }}
-                      edit
-                    {{ else if eq .Data.Source "static" }}
-                      override
-                    {{ else }}
-                      new
-                    {{ end }}
-                    {{ .Data.Meta.title }}
-                  </li>
-                </ul></nav>
+              {{ $crumbVerb := "new" }}{{ if .Data.IsEdit }}{{ $crumbVerb = "edit" }}{{ else if eq .Data.Source "static" }}{{ $crumbVerb = "override" }}{{ end }}
+              {{ template "breadcrumbs" (dict "Items" (list
+                (dict "Label" "Configuration" "Href" (print .AppPath "/config"))
+                (dict "Label" .Data.Meta.title "Href" (print .AppPath .Data.ReturnPath))
+                (dict "Label" (print $crumbVerb " " .Data.Meta.title)))) }}
               <h2 class="text-xl font-semibold">
                 {{ if .Data.IsEdit }}
                   Edit
@@ -256,13 +242,13 @@
                           "Value" (and (not $redacted) $value)
                           "Masked" true
                           "File" .file
-                          "Placeholder" (and $redacted "unchanged - leave blank to keep the stored value")) }}
+                          "Placeholder" (and $redacted (ternary "unchanged - leave blank to keep the stored value" "re-enter the value - the static one is not copied into this override" (eq $.Data.IsEdit true)))) }}
                     {{ else }}
                       <input
                         id="entry-{{ .name }}"
                         name="{{ .name }}"
                         type="password"
-                        autocomplete="off"
+                        autocomplete="new-password"
                         {{ if and $.Data.IsEdit $value }}
                           placeholder="unchanged - leave blank to keep the stored value"
                         {{ end }}

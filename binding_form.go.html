@@ -8,7 +8,9 @@
             {{ template "hamburger" . }}
             <div>
               {{ template "page_title" (dict "Title" "Bindings" "Help" .Data.HelpUrl) }}
-              <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0"><ul><li><a href="{{ .AppPath }}/bindings">Bindings</a></li><li>{{ if eq .Data.Mode "create" }}new{{ else }}edit{{ end }}</li></ul></nav>
+              {{ template "breadcrumbs" (dict "Items" (list
+                (dict "Label" "Bindings" "Href" (print .AppPath "/bindings"))
+                (dict "Label" (ternary "new" "edit" (eq .Data.Mode "create"))))) }}
               <h2 class="text-xl font-semibold">
                 {{ if eq .Data.Mode "create" }}
                   New binding

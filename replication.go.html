@@ -35,8 +35,7 @@
                     class="px-4 py-2.5 border-b border-base-300 flex items-center gap-2 flex-wrap">
                     <h2 class="text-sm font-medium">Prod app replication</h2>
                     <span class="text-xs text-base-content/70"
-                      >{{ .Data.Total }}
-                      targets{{ if .Data.Unhealthy }}
+                      >{{ template "count" (dict "N" .Data.Total "One" "target") }}{{ if .Data.Unhealthy }}
                         ·
                         <span class="text-error"
                           >{{ .Data.Unhealthy }} unhealthy</span
@@ -76,13 +75,7 @@
                                 container feature/permission is off)
                               */}}
                               {{ if .container_id }}
-                                <a
-                                  href="{{ $.AppPath }}/containers/detail?id={{ .container_id }}"
-                                  class="btn btn-xs btn-ghost btn-square tooltip tooltip-right"
-                                  data-tip="Expand: litestream sidecar container - stats and logs"
-                                  aria-label="View the litestream sidecar container for {{ .app_path }}">
-                                  {{ template "drilldown_icon" }}
-                                </a>
+                                {{ template "drilldown_link" (dict "Href" (print $.AppPath "/containers/detail") "Key" "id" "Value" .container_id "Tip" "Expand: litestream sidecar container - stats and logs" "Label" (print "View the litestream sidecar container for " .app_path)) }}
                               {{ end }}
                             </td>
                             <td class="whitespace-nowrap">
@@ -103,7 +96,8 @@
                                 >{{ .app_path }}<a
                                   href="{{ $.AppPath }}/apps/detail?path={{ .app_path }}"
                                   aria-label="View details for {{ .app_path }}"
-                                  class="inline-block text-primary text-xs opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-200 ml-0.5"
+                                  data-tip="View app details"
+                                  class="inline-block text-primary text-xs opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-200 w-3 ml-0.5 -mr-3.5 tooltip tooltip-right"
                                   ><span aria-hidden="true">↗</span></a
                                 ></span
                               >

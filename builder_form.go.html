@@ -8,14 +8,9 @@
             {{ template "hamburger" . }}
             <div>
               {{ template "page_title" (dict "Title" "Builder" "Help" .Data.HelpUrl) }}
-              <nav
-                aria-label="Breadcrumb"
-                class="breadcrumbs text-xs text-base-content/70 p-0">
-                <ul>
-                  <li><a href="{{ .AppPath }}/builder">Builder</a></li>
-                  <li>new app</li>
-                </ul>
-              </nav>
+              {{ template "breadcrumbs" (dict "Items" (list
+                (dict "Label" "Builder" "Href" (print .AppPath "/builder"))
+                (dict "Label" (ternary "edit app" "new app" (ne .Data.EditApp ""))))) }}
               <h2 class="text-xl font-semibold">
                 {{ if .Data.EditApp }}
                   Edit app

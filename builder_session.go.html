@@ -13,20 +13,10 @@
             {{ template "hamburger" . }}
             <div>
               {{ template "page_title" (dict "Title" "Builder" "Help" .Data.HelpUrl) }}
-              <nav
-                  aria-label="Breadcrumb"
-                  class="breadcrumbs text-xs text-base-content/70 p-0">
-                  <ul>
-                    <li><a href="{{ .AppPath }}/builder">Builder</a></li>
-                    <li>
-                      {{ if .Data.Session }}
-                        {{ .Data.Session.name }}
-                      {{ else }}
-                        session
-                      {{ end }}
-                    </li>
-                  </ul>
-                </nav>
+              {{ $crumbName := "session" }}{{ if .Data.Session }}{{ $crumbName = .Data.Session.name }}{{ end }}
+              {{ template "breadcrumbs" (dict "Items" (list
+                (dict "Label" "Builder" "Href" (print .AppPath "/builder"))
+                (dict "Label" $crumbName))) }}
               <h2 class="text-xl font-semibold">
                 {{ if .Data.Session }}
                   {{ .Data.Session.name }}
@@ -46,7 +36,7 @@
           {{ if .Data.Session }}
             <div
               id="session-content"
-              hx-get="{{ .AppPath }}/builder/detail?id={{ .Data.Id }}"
+              hx-get="{{ .AppPath }}/builder/detail?id={{ .Data.Id | urlquery }}"
               hx-trigger="builder-turn-done"
               hx-target="#session-content"
               hx-swap="innerHTML"
@@ -90,14 +80,14 @@
                           tooltip tooltip-bottom
                         {{ end }}"
                         {{ if or (index .Data.Perms "app:approve") (index .Data.Perms "admin") }}
-                          hx-post="{{ .AppPath }}/builder/detail/approve?id={{ $s.id }}"
+                          hx-post="{{ .AppPath }}/builder/detail/approve?id={{ $s.id | urlquery }}"
+                          hx-confirm="Approve the plugin permissions requested by the preview app {{ $s.preview_path }}?"
                           hx-target="#session-content"
                           hx-swap="innerHTML"
                           hx-indicator="#page-progress"
                           hx-disable="this"
                         {{ else }}
-                          disabled data-tip="requires the app:approve
-                          permission"
+                          disabled data-tip="requires the app:approve permission"
                         {{ end }}>
                         Approve permissions
                       </button>
@@ -111,7 +101,7 @@
                       <button
                         class="btn btn-ghost btn-sm {{ if not ($canWrite) }}tooltip tooltip-bottom{{ end }}"
                         {{ if $canWrite }}
-                          hx-post="{{ .AppPath }}/builder/detail/resume?id={{ $s.id }}"
+                          hx-post="{{ .AppPath }}/builder/detail/resume?id={{ $s.id | urlquery }}"
                           hx-target="#session-content"
                           hx-swap="innerHTML"
                           hx-indicator="#page-progress"
@@ -125,7 +115,7 @@
                       <button
                         class="btn btn-ghost btn-sm {{ if not ($canWrite) }}tooltip tooltip-bottom{{ end }}"
                         {{ if $canWrite }}
-                          hx-post="{{ .AppPath }}/builder/detail/stop?id={{ $s.id }}"
+                          hx-post="{{ .AppPath }}/builder/detail/stop?id={{ $s.id | urlquery }}"
                           hx-target="#session-content"
                           hx-swap="innerHTML"
                           hx-indicator="#page-progress"
@@ -139,46 +129,39 @@
                     <button
                       class="btn btn-ghost btn-sm text-error {{ if not ($canWrite) }}tooltip tooltip-bottom{{ end }}"
                       {{ if $canWrite }}
-                        hx-post="{{ .AppPath }}/builder/detail/delete?id={{ $s.id }}"
+                        hx-post="{{ .AppPath }}/builder/detail/delete?id={{ $s.id | urlquery }}"
                         hx-target="#session-content"
                         hx-swap="innerHTML"
                         hx-indicator="#page-progress"
-                        hx-confirm="Delete draft {{ $s.name }}? The workspace
-                        and preview app are
-                        removed.{{ if $s.publish_path }}
-                          The published app at {{ $s.publish_path }} stays live
-                          until unpublished.
-                        {{ end }}"
+                        hx-confirm="Delete draft {{ $s.name }}? The workspace and preview app are removed.{{ if $s.publish_path }} The published app at {{ $s.publish_path }} stays live until unpublished. {{ end }}"
                         hx-disable="this"
                       {{ else }}
                         disabled data-tip="requires builder:create"
                       {{ end }}>
                       Delete draft
                     </button>
-                    <details class="dropdown dropdown-end">
-                      <summary
-                        class="btn btn-primary btn-sm {{ if or (not $canPublish) (not $s.preview_path) }}
-                          btn-disabled tooltip tooltip-bottom
-                        {{ end }}"
-                        {{ if not $canPublish }}
-                          data-tip="requires builder:publish"
-                        {{ else if not $s.preview_path }}
-                          data-tip="the app must load in preview before
-                          publishing"
-                        {{ end }}>
-                        {{ if and $s.edit_app $s.publish_path }}
-                          Publish update
-                        {{ else if $s.publish_path }}
-                          Republish
-                        {{ else }}
-                          Publish
-                        {{ end }}
-                      </summary>
-                      <div
-                        class="dropdown-content z-10 card bg-base-100 border border-base-300 w-[26rem] max-w-[90vw] max-h-[calc(100vh-8rem)] overflow-y-auto shadow-lg">
-                        {{ template "publish_form" . }}
-                      </div>
-                    </details>
+                    {{ if and $canPublish $s.preview_path }}
+                      <details class="dropdown dropdown-end">
+                        <summary class="btn btn-primary btn-sm">
+                          {{ template "publish_label" $s }}
+                        </summary>
+                        <div
+                          class="dropdown-content z-10 card bg-base-100 border border-base-300 w-[26rem] max-w-[90vw] max-h-[calc(100vh-8rem)] overflow-y-auto shadow-lg">
+                          {{ template "publish_form" . }}
+                        </div>
+                      </details>
+                    {{ else }}
+                      {{/* A real disabled button, not a btn-disabled summary:
+                           that one stayed keyboard-toggleable (opening a live
+                           publish form) and never showed its tooltip */}}
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm tooltip tooltip-bottom"
+                        disabled
+                        data-tip="{{ if not $canPublish }}requires builder:publish{{ else }}the app must load in preview before publishing{{ end }}">
+                        {{ template "publish_label" $s }}
+                      </button>
+                    {{ end }}
                   </div>
                 </div>
 
@@ -215,9 +198,9 @@
                     {{ template "promote_prompt" (dict
                       "Message" "The changes were applied to the staging app. Promote to make them live on prod?"
                       "Path" .Data.AskPromotePath
-                      "PostUrl" (print .AppPath "/builder/detail/promote?id=" .Data.Id)
+                      "PostUrl" (print .AppPath "/builder/detail/promote?id=" (urlquery .Data.Id))
                       "Target" "#session-content"
-                      "KeepHref" (print .AppPath "/apps/detail?path=" .Data.AskPromotePath)
+                      "KeepHref" (print .AppPath "/apps/detail?path=" (urlquery .Data.AskPromotePath))
                       "Perms" .Data.Perms)
                     }}
                   </div>
@@ -238,12 +221,11 @@
                       <button
                         class="btn btn-ghost btn-xs text-error ml-2 {{ if not ($canPublish) }}tooltip tooltip-left{{ end }}"
                         {{ if $canPublish }}
-                          hx-post="{{ .AppPath }}/builder/detail/unpublish?id={{ $s.id }}"
+                          hx-post="{{ .AppPath }}/builder/detail/unpublish?id={{ $s.id | urlquery }}"
                           hx-target="#session-content"
                           hx-swap="innerHTML"
                           hx-indicator="#page-progress"
-                          hx-confirm="Unpublish {{ $s.publish_path }}?
-                          {{ if eq .Data.PublishMode "git" }}
+                          hx-confirm="Unpublish {{ $s.publish_path }}? {{ if eq .Data.PublishMode "git" }}
                             The removal is committed to the repo; the prod sync
                             decides whether the app is deleted.
                           {{ else }}
@@ -264,8 +246,7 @@
                 <div class="builder-split grid grid-cols-1 gap-4">
                   <!-- Chat pane -->
                   <div
-                    class="bs-chat card bg-base-100 border border-base-300 shadow-sm overflow-hidden"
-                    style="height: calc(100vh - 250px); min-height: 480px">
+                    class="bs-chat card bg-base-100 border border-base-300 shadow-sm overflow-hidden h-[calc(100vh-250px)] min-h-[480px]">
                     <div class="card-body p-0 h-full flex flex-col gap-0">
                       <div
                         class="flex items-center gap-2 px-4 py-2.5 border-b border-base-300 bg-base-200/50">
@@ -290,7 +271,7 @@
                           {{ end }} {{ if not $canWrite }}tooltip tooltip-left{{ end }}"
                           data-builder-cancel
                           {{ if $canWrite }}
-                            hx-post="{{ .AppPath }}/builder/detail/cancel?id={{ $s.id }}"
+                            hx-post="{{ .AppPath }}/builder/detail/cancel?id={{ $s.id | urlquery }}"
                             hx-swap="none"
                           {{ else }}
                             disabled data-tip="requires builder:create"
@@ -309,6 +290,8 @@
                         {{ if .Data.TurnActive }}turn-active{{ end }}>
                         <div
                           class="bc-transcript flex-1 min-h-0 space-y-1.5 overflow-y-auto px-3 py-2"
+                          role="log"
+                          tabindex="0"
                           aria-label="Conversation with the agent"
                           aria-live="polite">
                           {{ range .Data.Messages }}
@@ -358,7 +341,7 @@
                                 {{ .content | trim }}
                               </div>
                             {{ else if eq .kind "lifecycle" }}
-                              <div class="pl-1 text-base-content/50 text-xs">
+                              <div class="pl-1 text-base-content/70 text-xs">
                                 {{- range $i, $part := .parts }}
                                   {{ if $i }}
                                     ·
@@ -368,7 +351,7 @@
                                 {{ end -}}
                               </div>
                             {{ else }}
-                              <div class="pl-1 text-base-content/50 text-xs">
+                              <div class="pl-1 text-base-content/70 text-xs">
                                 {{ .content | trim }}
                               </div>
                             {{ end }}
@@ -395,13 +378,13 @@
 
                         <form
                           class="flex items-end gap-2 px-2.5 py-2 border-t border-base-300 bg-base-200/30"
-                          hx-post="{{ .AppPath }}/builder/detail/message?id={{ $s.id }}"
+                          hx-post="{{ .AppPath }}/builder/detail/message?id={{ $s.id | urlquery }}"
                           hx-swap="none"
                           data-builder-composer>
                           <textarea
                             name="message"
                             rows="2"
-                            class="textarea textarea-bordered flex-1 text-sm resize-y min-h-16 max-h-48 focus:textarea-primary"
+                            class="textarea flex-1 text-sm resize-y min-h-16 max-h-48 focus:textarea-primary"
                             placeholder="{{ if .Data.IsLive }}Ask for a change…{{ else }}Sandbox is stopped - resume to continue{{ end }}"
                             aria-label="Message to the agent"
                             {{ if not .Data.IsLive }}
@@ -415,11 +398,7 @@
                             aria-label="Send message"
                             {{ if not (and $canWrite .Data.IsLive) }}
                               disabled
-                              data-tip="{{ if not $canWrite }}
-                                requires builder:create
-                              {{ else }}
-                                sandbox is stopped
-                              {{ end }}"
+                              data-tip="{{ if not $canWrite }} requires builder:create {{ else }} sandbox is stopped {{ end }}"
                             {{ end }}>
                             {{ template "icon" (dict "Name" "send" "Class" "w-4 h-4") }}
                           </button>
@@ -436,12 +415,14 @@
                     role="separator"
                     aria-orientation="vertical"
                     aria-label="Resize agent and preview panes"
+                    aria-valuemin="25"
+                    aria-valuemax="72"
+                    aria-valuenow="40"
                     tabindex="0"></div>
 
                   <!-- Preview / Files pane -->
                   <div
-                    class="bs-preview card bg-base-100 border border-base-300 shadow-sm overflow-hidden"
-                    style="height: calc(100vh - 250px); min-height: 480px"
+                    class="bs-preview card bg-base-100 border border-base-300 shadow-sm overflow-hidden h-[calc(100vh-250px)] min-h-[480px]"
                     data-bf-tabs>
                     <div class="card-body p-0 h-full flex flex-col gap-0">
                       <!-- Browser-style header bar -->
@@ -454,6 +435,8 @@
                           <button
                             type="button"
                             role="tab"
+                            id="bf-tab-preview"
+                            aria-controls="bf-panel-preview"
                             class="tab tab-active"
                             aria-selected="true"
                             data-bf-tab="preview">
@@ -462,6 +445,8 @@
                           <button
                             type="button"
                             role="tab"
+                            id="bf-tab-files"
+                            aria-controls="bf-panel-files"
                             class="tab"
                             aria-selected="false"
                             data-bf-tab="files">
@@ -502,13 +487,16 @@
                           </a>
                         {{ else }}
                           <span
-                            class="flex-1 min-w-0 bg-base-100 border border-base-300 rounded-full px-3 py-1 font-mono text-xs text-base-content/40 truncate"
+                            class="flex-1 min-w-0 bg-base-100 border border-base-300 rounded-full px-3 py-1 font-mono text-xs text-base-content/70 truncate"
                             >waiting for a loadable app…</span
                           >
                         {{ end }}
                       </div>
                       <div
                         class="flex-1 min-h-0 flex flex-col p-2"
+                        role="tabpanel"
+                        id="bf-panel-preview"
+                        aria-labelledby="bf-tab-preview"
                         data-bf-panel="preview">
                         {{ if $s.preview_path }}
                           <iframe
@@ -548,7 +536,7 @@
                                   Your app will appear here
                                 </p>
                                 <p
-                                  class="max-w-md text-xs text-base-content/50">
+                                  class="max-w-md text-xs text-base-content/70">
                                   The live preview loads automatically once the
                                   agent's first pass produces a loadable app
                                 </p>
@@ -562,6 +550,9 @@
                       <builder-files
                         class="flex-1 min-h-0"
                         endpoint="{{ .AppPath }}/builder/file?id={{ $s.id }}"
+                        role="tabpanel"
+                        id="bf-panel-files"
+                        aria-labelledby="bf-tab-files"
                         data-bf-panel="files"
                         hidden>
                         {{ template "file_tree_body" (dict "Tree" .Data.FileTree "Label" "Workspace files" "Empty" "No files yet") }}

@@ -247,6 +247,29 @@
     aria-hidden="true" />
 {{ end }}
 
+{{/* breadcrumbs: the trail above a sub page's h2. Context: dict Items - a
+  list of dict Label, optional Href (a link; the item without one is the
+  current page), Mono (identifier), Break (break-all for long paths); an
+  item with an empty Label is skipped (conditional items) - and optional
+  Wrap (the trail wraps: pages whose items are long app paths). A link's
+  query goes in Key/Value (+ Key2/Value2, Stage for &stage=1): written
+  into the href here, so that html/template escapes the values */}}
+{{ define "breadcrumbs" }}
+  <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0">
+    <ul {{ if .Wrap }}class="flex-wrap whitespace-normal"{{ end }}>
+      {{ range .Items }}
+        {{ if .Label }}
+          <li
+            {{ if .Mono }}class="font-mono{{ if .Break }} break-all{{ end }}"{{ end }}
+            {{ if not .Href }}aria-current="page"{{ end }}>
+            {{- if .Href }}<a href="{{ .Href }}{{ if .Key2 }}?{{ .Key }}={{ .Value }}&{{ .Key2 }}={{ .Value2 }}{{ if .Stage }}&stage=1{{ end }}{{ else if .Key }}?{{ .Key }}={{ .Value }}{{ end }}">{{ .Label }}</a>{{ else }}{{ .Label }}{{ end -}}
+          </li>
+        {{ end }}
+      {{ end }}
+    </ul>
+  </nav>
+{{ end }}
+
 {{/* page_title renders the top-level screen title carrying the brand fade
   bar (.page-title::after in static/css/style.css). Every screen renders
   it first, subpages follow it with breadcrumbs and their own h2 heading.
@@ -404,8 +427,8 @@
         aria-expanded="false"
         onclick="toggleNavDrawer(this)"
         class="flex-1 min-w-0 px-4 py-2 text-xs font-medium flex items-center gap-2 text-left cursor-pointer">
-        <span role="alert" class="flex items-center gap-2 min-w-0">
-          <span aria-hidden="true">⚠</span>
+        <span class="flex items-center gap-2 min-w-0">
+          {{ template "icon" (dict "Name" "alert-triangle" "Class" "w-4 h-4 shrink-0") }}
           <span class="min-w-0"
             >Sign-in required - management actions are disabled. Tap for
             details.</span
@@ -514,7 +537,7 @@
           role="alert"
           class="mx-2 mb-2 px-3 py-2 rounded-box bg-error/10 border border-error/40 text-xs space-y-1">
           <div class="flex items-center gap-1 font-semibold text-error">
-            <span aria-hidden="true">⚠</span>
+            {{ template "icon" (dict "Name" "alert-triangle" "Class" "w-4 h-4 shrink-0") }}
             Sign-in required
           </div>
           <p>

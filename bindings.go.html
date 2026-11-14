@@ -12,7 +12,7 @@
 */}}
 {{ define "binding_health_loader" }}
   <span
-    hx-get="{{ .AppPath }}/bindings/health?group={{ .Group }}"
+    hx-get="{{ .AppPath }}/bindings/health?group={{ .Group | urlquery }}"
     hx-trigger="load"
     hx-swap="outerHTML">
     <span class="skeleton inline-block h-5 w-16 align-middle"></span>
@@ -53,9 +53,7 @@
   {{ if .has_staged }}
     <span
       class="badge badge-warning badge-xs badge-soft tooltip tooltip-left"
-      data-tip="staging has changes not applied to prod: {{ range .staged_grants }}
-        {{ . }}
-      {{ end }}"
+      data-tip="staging has changes not applied to prod: {{ range .staged_grants }} {{ . }} {{ end }}"
       >pending</span
     >
   {{ end }}
@@ -82,10 +80,8 @@
       aria-label="Delete binding {{ .Path }}"
       {{ if index .Perms "binding:delete" }}
         data-tip="Delete binding" hx-post="{{ .AppPath }}/bindings/delete"
-        hx-disable="this" hx-vals='{"path": "{{ .Path }}"}'
-        hx-confirm="Delete binding {{ .Path }}? Its database accounts are
-        dropped (for a base binding including the schema/database and its
-        data), and apps referencing it will fail to load."
+        hx-disable="this" hx-vals='{"path": {{ .Path | toString | toJson }}}'
+        hx-confirm="Delete binding {{ .Path }}? Its database accounts are dropped (for a base binding including the schema/database and its data), and apps referencing it will fail to load."
         hx-target="#binding-groups" hx-swap="innerHTML"
         hx-include="#page-search" hx-indicator="#page-progress"
       {{ else }}
@@ -140,7 +136,7 @@
                   </p>
                 {{ else if .Data.Services }}
                   <div class="overflow-x-auto">
-                    <table class="table table-sm">
+                    <table class="table table-sm" aria-label="Services">
                       <thead>
                         <tr>
                           <th scope="col">Service</th>
@@ -205,12 +201,12 @@
                               <div class="inline-flex items-center gap-0.5">
                                 <button
                                   class="btn btn-xs btn-ghost text-error tooltip tooltip-left"
+                                  aria-label="Delete service {{ .id }}"
                                   {{ if index $.Data.Perms "service:delete" }}
                                     data-tip="Delete service"
                                     hx-post="{{ $.AppPath }}/bindings/services/delete"
-                                    hx-vals='{"id": "{{ .id }}"}'
-                                    hx-confirm="Delete service {{ .id }}?
-                                    Bindings referencing it will stop working."
+                                    hx-vals='{"id": {{ .id | toString | toJson }}}'
+                                    hx-confirm="Delete service {{ .id }}? Bindings referencing it will stop working."
                                     hx-target="#binding-groups"
                                     hx-swap="innerHTML"
                                     hx-include="#page-search"
@@ -248,7 +244,7 @@
                     {{ template "binding_health_loader" (dict "AppPath" .AppPath "Group" "base") }}
                   </div>
                   <div class="overflow-x-auto">
-                    <table class="table table-sm">
+                    <table class="table table-sm" aria-label="Base bindings">
                       <thead>
                         <tr>
                           <th scope="col">Binding</th>
@@ -277,8 +273,8 @@
                               {{ template "binding_config" . }}
                             </td>
                             <td
-                              class="text-xs text-base-content/70 whitespace-nowrap hidden lg:table-cell max-w-32 truncate{{ if .created_by }} tooltip tooltip-left{{ end }}"
-                              {{ if .created_by }}data-tip="{{ .created_by }}"{{ end }}>
+                              class="text-xs text-base-content/70 whitespace-nowrap hidden lg:table-cell max-w-32 truncate"
+                              {{ if .created_by }}title="{{ .created_by }}"{{ end }}>
                               {{ if .created_by }}
                                 {{ .created_by }}
                               {{ else }}
@@ -312,7 +308,7 @@
                     {{ template "binding_health_loader" (dict "AppPath" .AppPath "Group" "derived") }}
                   </div>
                   <div class="overflow-x-auto">
-                    <table class="table table-sm">
+                    <table class="table table-sm" aria-label="Derived bindings">
                       <thead>
                         <tr>
                           <th scope="col">Binding</th>
@@ -366,8 +362,8 @@
                               {{ template "binding_config" . }}
                             </td>
                             <td
-                              class="text-xs text-base-content/70 whitespace-nowrap hidden lg:table-cell max-w-32 truncate{{ if .created_by }} tooltip tooltip-left{{ end }}"
-                              {{ if .created_by }}data-tip="{{ .created_by }}"{{ end }}>
+                              class="text-xs text-base-content/70 whitespace-nowrap hidden lg:table-cell max-w-32 truncate"
+                              {{ if .created_by }}title="{{ .created_by }}"{{ end }}>
                               {{ if .created_by }}
                                 {{ .created_by }}
                               {{ else }}
@@ -403,7 +399,7 @@
                     {{ template "binding_health_loader" (dict "AppPath" .AppPath "Group" "auto") }}
                   </div>
                   <div class="overflow-x-auto">
-                    <table class="table table-sm">
+                    <table class="table table-sm" aria-label="Auto bindings">
                       <thead>
                         <tr>
                           <th scope="col">App</th>

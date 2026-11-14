@@ -223,13 +223,12 @@
                         {{ range .Data.Containers }}
                           <tr class="group hover:bg-base-200/60">
                             <td class="w-8">
-                              <a
-                                href="{{ $.AppPath }}/containers/detail?id={{ .id }}"
-                                class="btn btn-xs btn-ghost btn-square tooltip tooltip-right"
-                                data-tip="Expand: container details, stats and logs"
-                                aria-label="View details for container {{ .name }}">
-                                {{ template "drilldown_icon" }}
-                              </a>
+                              {{/* kaniko build pods are not OpenRun managed
+                                   containers (no app id), the detail page
+                                   cannot open them */}}
+                              {{ if ne .kind "kaniko" }}
+                                {{ template "drilldown_link" (dict "Href" (print $.AppPath "/containers/detail") "Key" "id" "Value" .id "Tip" "Expand: container details, stats and logs" "Label" (print "View details for container " .name)) }}
+                              {{ end }}
                             </td>
                             <td class="whitespace-nowrap">
                               {{ template "container_state" . }}
@@ -248,8 +247,8 @@
                             </td>
                             <td>
                               <span
-                                class="font-mono text-xs inline-block max-w-36 truncate align-bottom tooltip tooltip-right"
-                                data-tip="{{ .name }}"
+                                class="font-mono text-xs inline-block max-w-36 truncate align-bottom"
+                                title="{{ .name }}"
                                 >{{ .name }}</span
                               >
                               {{ if eq .role "sidecar" }}
@@ -278,7 +277,7 @@
                                     href="{{ $.AppPath }}/apps/detail?path={{ .app_path }}"
                                     data-tip="View app details"
                                     aria-label="View details for {{ .app_path }}"
-                                    class="inline-block text-primary text-xs opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-200 ml-0.5 tooltip tooltip-right"
+                                    class="inline-block text-primary text-xs opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-200 w-3 ml-0.5 -mr-3.5 tooltip tooltip-right"
                                     ><span aria-hidden="true">↗</span></a
                                   >{{ if and .env (ne .env "prod") }}
                                     <span class="badge badge-ghost badge-xs"
@@ -324,7 +323,7 @@
                                       {{ if and (index $.Data.Perms "feature:updates") (or (index $.Data.Perms "container:manage") (index $.Data.Perms "admin")) }}
                                         data-tip="Stop container"
                                         hx-post="{{ $.AppPath }}/containers/lifecycle"
-                                        hx-vals='{"id": "{{ .id }}", "action": "stop"}'
+                                        hx-vals='{"id": {{ .id | toString | toJson }}, "action": "stop"}'
                                         hx-confirm="Stop container {{ .name }}? The app will be unavailable until it is started again."
                                         hx-target="#container-rows"
                                         hx-swap="innerHTML"
@@ -356,7 +355,7 @@
                                       {{ if and (index $.Data.Perms "feature:updates") (or (index $.Data.Perms "container:manage") (index $.Data.Perms "admin")) }}
                                         data-tip="Start container"
                                         hx-post="{{ $.AppPath }}/containers/lifecycle"
-                                        hx-vals='{"id": "{{ .id }}", "action": "start"}'
+                                        hx-vals='{"id": {{ .id | toString | toJson }}, "action": "start"}'
                                         hx-target="#container-rows"
                                         hx-swap="innerHTML"
                                         hx-include="#page-search, #app-filter-value, #show-stopped"

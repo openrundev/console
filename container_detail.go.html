@@ -13,7 +13,10 @@
               {{ template "hamburger" . }}
               <div>
                 {{ template "page_title" (dict "Title" "Containers" "Help" .Data.HelpUrl) }}
-                <nav aria-label="Breadcrumb" class="breadcrumbs text-xs text-base-content/70 p-0"><ul><li><a href="{{ .AppPath }}/containers">Containers</a></li><li class="font-mono">{{ if .Data.Container }}{{ trunc 24 .Data.Container.name }}…{{ else }}detail{{ end }}</li></ul></nav>
+                {{ $crumbName := "detail" }}{{ if .Data.Container }}{{ $crumbName = print (trunc 24 .Data.Container.name) "…" }}{{ end }}
+                {{ template "breadcrumbs" (dict "Items" (list
+                  (dict "Label" "Containers" "Href" (print .AppPath "/containers"))
+                  (dict "Label" $crumbName "Mono" true))) }}
                 <h2 class="text-xl font-medium font-mono break-all">
                   {{ if .Data.Container }}
                     {{ .Data.Container.name }}
@@ -72,7 +75,7 @@
                         class="btn btn-sm btn-outline btn-error transition-transform duration-150 active:scale-95 {{ if not (and (index .Data.Perms "feature:updates") (or (index .Data.Perms "container:manage") (index .Data.Perms "admin"))) }}tooltip tooltip-bottom{{ end }}"
                         {{ if and (index .Data.Perms "feature:updates") (or (index .Data.Perms "container:manage") (index .Data.Perms "admin")) }}
                           hx-post="{{ .AppPath }}/containers/detail/lifecycle"
-                          hx-vals='{"id": "{{ .Data.Id }}", "action": "stop"}'
+                          hx-vals='{"id": {{ .Data.Id | toString | toJson }}, "action": "stop"}'
                           hx-confirm="Stop container {{ .Data.Container.name }}? The app will be unavailable until it is started again."
                           hx-target="#container-content"
                           hx-swap="innerHTML"
@@ -93,7 +96,7 @@
                         class="btn btn-sm btn-primary transition-transform duration-150 active:scale-95 {{ if not (and (index .Data.Perms "feature:updates") (or (index .Data.Perms "container:manage") (index .Data.Perms "admin"))) }}tooltip tooltip-bottom{{ end }}"
                         {{ if and (index .Data.Perms "feature:updates") (or (index .Data.Perms "container:manage") (index .Data.Perms "admin")) }}
                           hx-post="{{ .AppPath }}/containers/detail/lifecycle"
-                          hx-vals='{"id": "{{ .Data.Id }}", "action": "start"}'
+                          hx-vals='{"id": {{ .Data.Id | toString | toJson }}, "action": "start"}'
                           hx-target="#container-content"
                           hx-swap="innerHTML"
                           hx-disable="this"
@@ -120,7 +123,7 @@
               {{ $c := .Data.Container }}
               <!-- Live stats, loaded asynchronously (slow to collect) -->
               <div
-                hx-get="{{ .AppPath }}/containers/detail/stats?id={{ .Data.Id }}"
+                hx-get="{{ .AppPath }}/containers/detail/stats?id={{ .Data.Id | urlquery }}"
                 hx-trigger="load, every 15s"
                 hx-swap="innerHTML">
                 {{ block "container_stats" . }}
@@ -136,74 +139,12 @@
                   aria-label="Container statistics"
                   tabindex="0"
                   class="stats grid grid-flow-row grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 shadow-sm border border-base-300 bg-base-100 w-full">
-                  {{/* Icons sit inline in the title row: a stat-figure puts
-                    them in their own right-hand grid column, which floats
-                    them far from the value in wide cells and crowds the
-                    value in the narrow 2-col mobile grid */}}
-                  <div class="stat px-4 py-2.5">
-                    <div class="stat-title text-xs flex items-center gap-1.5">
-                      {{ template "icon" (dict "Name" "cpu" "Class" "w-3.5 h-3.5 text-base-content/60" "Stroke" "1.5") }}
-                      CPU
-                    </div>
-                    <div class="stat-value text-base">
-                      {{ $c.stats.cpu_percent }}
-                    </div>
-                    <div class="stat-desc">of host cores</div>
-                  </div>
-                  <div class="stat px-4 py-2.5">
-                    <div class="stat-title text-xs flex items-center gap-1.5">
-                      {{ template "icon" (dict "Name" "memory" "Class" "w-3.5 h-3.5 text-base-content/60" "Stroke" "1.5") }}
-                      Memory
-                    </div>
-                    <div class="stat-value text-base">
-                      {{ $c.stats.mem_percent }}
-                    </div>
-                    <div class="stat-desc">
-                      {{ $c.stats.mem_usage }}
-                    </div>
-                  </div>
-                  <div class="stat px-4 py-2.5">
-                    <div class="stat-title text-xs flex items-center gap-1.5">
-                      {{ template "icon" (dict "Name" "arrows" "Class" "w-3.5 h-3.5 text-base-content/60" "Stroke" "1.5") }}
-                      Network I/O
-                    </div>
-                    <div class="stat-value text-base">
-                      {{ $c.stats.net_io }}
-                    </div>
-                    <div class="stat-desc">rx / tx</div>
-                  </div>
-                  <div class="stat px-4 py-2.5">
-                    <div class="stat-title text-xs flex items-center gap-1.5">
-                      {{ template "icon" (dict "Name" "database" "Class" "w-3.5 h-3.5 text-base-content/60" "Stroke" "1.5") }}
-                      Disk I/O
-                    </div>
-                    <div class="stat-value text-base">
-                      {{ $c.stats.block_io }}
-                    </div>
-                    <div class="stat-desc">read / write</div>
-                  </div>
-                  <div class="stat px-4 py-2.5">
-                    <div class="stat-title text-xs flex items-center gap-1.5">
-                      {{ template "icon" (dict "Name" "activity" "Class" "w-3.5 h-3.5 text-base-content/60" "Stroke" "1.5") }}
-                      PIDs
-                    </div>
-                    <div class="stat-value text-base">
-                      {{ $c.stats.pids }}
-                    </div>
-                    <div class="stat-desc">processes</div>
-                  </div>
-                  <div class="stat px-4 py-2.5">
-                    <div class="stat-title text-xs flex items-center gap-1.5">
-                      {{ template "icon" (dict "Name" "hard-drive" "Class" "w-3.5 h-3.5 text-base-content/60" "Stroke" "1.5") }}
-                      Disk usage
-                    </div>
-                    <div class="stat-value text-base">
-                      {{ $c.size_rw_human }}
-                    </div>
-                    <div class="stat-desc">
-                      {{ $c.size_root_human }} total
-                    </div>
-                  </div>
+                  {{ template "stat_tile" (dict "Icon" "cpu" "Title" "CPU" "Value" $c.stats.cpu_percent "Desc" "of host cores") }}
+                  {{ template "stat_tile" (dict "Icon" "memory" "Title" "Memory" "Value" $c.stats.mem_percent "Desc" $c.stats.mem_usage) }}
+                  {{ template "stat_tile" (dict "Icon" "arrows" "Title" "Network I/O" "Value" $c.stats.net_io "Desc" "rx / tx") }}
+                  {{ template "stat_tile" (dict "Icon" "database" "Title" "Disk I/O" "Value" $c.stats.block_io "Desc" "read / write") }}
+                  {{ template "stat_tile" (dict "Icon" "activity" "Title" "PIDs" "Value" $c.stats.pids "Desc" "processes") }}
+                  {{ template "stat_tile" (dict "Icon" "hard-drive" "Title" "Disk usage" "Value" $c.size_rw_human "Desc" (print $c.size_root_human " total")) }}
                 </div>
                     {{ else }}
                       <div class="text-xs text-base-content/70">
@@ -235,7 +176,7 @@
                      container states and events are extra API calls) -->
                 <div
                   id="k8s-status"
-                  hx-get="{{ .AppPath }}/containers/detail/k8s?id={{ .Data.Id }}"
+                  hx-get="{{ .AppPath }}/containers/detail/k8s?id={{ .Data.Id | urlquery }}"
                   hx-trigger="load, every 30s"
                   hx-swap="innerHTML">
                   {{ block "container_k8s" . }}
@@ -277,7 +218,7 @@
 
                           {{ if .Data.K8s.containers }}
                             <div class="overflow-x-auto">
-                            <table class="table table-sm">
+                            <table class="table table-sm" aria-label="Pod containers">
                               <thead>
                                 <tr>
                                   <th scope="col">Container</th>
@@ -327,7 +268,7 @@
                               </p>
                             {{ else if .Data.K8s.events }}
                               <div class="overflow-x-auto">
-                              <table class="table table-sm">
+                              <table class="table table-sm" aria-label="Pod events">
                                 <tbody>
                                   {{ range .Data.K8s.events }}
                                     <tr>
@@ -340,7 +281,7 @@
                                       <td class="text-xs text-base-content/70 break-all">
                                         {{ .message }}
                                         {{ if gt .count 1 }}
-                                          <span class="text-base-content/50"
+                                          <span class="text-base-content/70"
                                             >×{{ .count }}</span
                                           >
                                         {{ end }}
@@ -465,7 +406,7 @@
                               <span class="status status-error"></span>
                             {{ end }}
                             <span class="font-mono">{{ .sidecar }} · {{ .state }}</span>
-                            <span class="text-base-content/70">→</span>
+                            <span class="text-base-content/70" aria-hidden="true">→</span>
                           </a>
                         {{ end }}
                       </span>
@@ -593,11 +534,11 @@
                     class="px-4 py-2.5 border-b border-base-300 flex items-center gap-2">
                     <h2 class="text-sm font-medium">Mounts</h2>
                     <span class="text-xs text-base-content/70"
-                      >{{ len $c.mounts }} mounts</span
+                      >{{ template "count" (dict "N" (len $c.mounts) "One" "mount") }}</span
                     >
                   </div>
                   <div class="overflow-x-auto">
-                    <table class="table table-sm">
+                    <table class="table table-sm" aria-label="Mounts">
                       <thead>
                         <tr>
                           <th scope="col">Type</th>
