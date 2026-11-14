@@ -178,10 +178,10 @@
                                 <td class="text-right whitespace-nowrap">
                                   <a
                                     href="{{ $.AppPath }}/actions/open?path={{ .app_path }}&action={{ .tool }}"
-                                    class="btn btn-xs btn-ghost text-primary tooltip tooltip-left"
+                                    class="btn btn-xs btn-ghost btn-square text-primary tooltip tooltip-left"
                                     data-tip="Open the action's page inside the console"
                                     aria-label="Open action {{ .name }} of {{ .app_path }}">
-                                    open
+                                    {{ template "icon" (dict "Name" "app-window" "Class" "w-3.5 h-3.5") }}
                                   </a>
                                 </td>
                               </tr>

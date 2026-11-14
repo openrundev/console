@@ -176,7 +176,7 @@
                   {{ end }}
                   {{ if eq $rowAction "promote" }}
                     <button
-                      class="btn btn-xs btn-primary btn-soft transition-transform duration-150 active:scale-95 tooltip tooltip-left"
+                      class="btn btn-xs btn-square btn-primary btn-soft transition-transform duration-150 active:scale-95 tooltip tooltip-left"
                       aria-label="Promote {{ .path }}"
                       {{ if index $perms "app:promote" }}
                         data-tip="Promote staging to prod"
@@ -188,11 +188,11 @@
                       {{ else }}
                         disabled data-tip="requires app:promote"
                       {{ end }}>
-                      Promote
+                      {{ template "icon" (dict "Name" "arrow-up" "Class" "w-3.5 h-3.5") }}
                     </button>
                   {{ else if eq $rowAction "approve" }}
                     <button
-                      class="btn btn-xs btn-primary btn-soft transition-transform duration-150 active:scale-95 tooltip tooltip-left"
+                      class="btn btn-xs btn-square btn-primary btn-soft transition-transform duration-150 active:scale-95 tooltip tooltip-left"
                       aria-label="Approve permissions for {{ .path }}"
                       {{ if or (index $perms "app:approve") (index $perms "admin") }}
                         data-tip="Approve the requested plugin permissions"
@@ -203,7 +203,7 @@
                       {{ else }}
                         disabled data-tip="requires the app:approve permission"
                       {{ end }}>
-                      Approve
+                      {{ template "icon" (dict "Name" "check" "Class" "w-3.5 h-3.5") }}
                     </button>
                   {{ else }}
                     <button
@@ -1328,10 +1328,10 @@
       <td class="text-right whitespace-nowrap">
         <a
           href="{{ $root }}/actions/open?path={{ $row.main_path }}&action={{ $row.action_path }}&run={{ $row.id }}{{ if $row.stage_flag }}&stage=1{{ end }}"
-          class="btn btn-xs btn-ghost text-primary tooltip tooltip-left"
+          class="btn btn-xs btn-ghost btn-square text-primary tooltip tooltip-left"
           data-tip="Open the run's page in the app, inside the console"
           aria-label="Open run {{ $row.id }} in the app">
-          open
+          {{ template "icon" (dict "Name" "app-window" "Class" "w-3.5 h-3.5") }}
         </a>
       </td>
     </tr>

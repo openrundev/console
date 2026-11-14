@@ -144,11 +144,9 @@
                               {{ end }}
                             </td>
                             <td class="text-right whitespace-nowrap">
-                              {{/* Stacked on a phone: side by side the two
-                                buttons ran past the card's right edge */}}
-                              <div class="inline-flex flex-col items-end sm:flex-row sm:items-center gap-0.5">
+                              <div class="inline-flex items-center gap-0.5">
                                 <button
-                                  class="btn btn-xs btn-ghost text-primary tooltip tooltip-left"
+                                  class="btn btn-xs btn-ghost btn-square text-primary tooltip tooltip-left"
                                   aria-label="Run sync {{ .repo }} now"
                                   {{ if index $.Data.Perms "sync:run" }}
                                     data-tip="Fetch from the source and apply now" hx-post="{{ $.AppPath }}/syncs/run"
@@ -159,10 +157,10 @@
                                   {{ else }}
                                     disabled data-tip="requires sync:run"
                                   {{ end }}>
-                                  sync now
+                                  {{ template "icon" (dict "Name" "refresh" "Class" "w-3.5 h-3.5") }}
                                 </button>
                                 <button
-                                  class="btn btn-xs btn-ghost text-error tooltip tooltip-left"
+                                  class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                   aria-label="Delete sync {{ .repo }}"
                                   {{ if index $.Data.Perms "sync:delete" }}
                                     data-tip="Remove this sync source (apps are not deleted)"
@@ -175,7 +173,7 @@
                                   {{ else }}
                                     disabled data-tip="requires sync:delete"
                                   {{ end }}>
-                                  delete
+                                  {{ template "icon" (dict "Name" "trash" "Class" "w-3.5 h-3.5") }}
                                 </button>
                               </div>
                             </td>

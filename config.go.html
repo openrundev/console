@@ -120,16 +120,18 @@
                               <td class="text-right whitespace-nowrap">
                                 <a
                                   href="{{ $.AppPath }}/config/history?version={{ $h.version_id }}"
-                                  class="btn btn-xs btn-ghost tooltip tooltip-left"
+                                  class="btn btn-xs btn-ghost btn-square tooltip tooltip-left"
                                   aria-label="View config version {{ $h.version_id }}"
                                   data-tip="View this config snapshot as JSON">
-                                  view
+                                  {{ template "icon" (dict "Name" "eye" "Class" "w-3.5 h-3.5") }}
                                 </a>
                                 {{ if ne $h.version_id $.Data.VersionId }}
                                   <button
-                                    class="btn btn-xs btn-ghost text-primary {{ if not (index $.Data.Perms "config:update") }}tooltip tooltip-left{{ end }}"
+                                    class="btn btn-xs btn-ghost btn-square text-primary tooltip tooltip-left"
+                                    aria-label="Restore config version {{ $h.version_id }}"
                                     {{ if index $.Data.Perms "config:update" }}
                                       hx-post="{{ $.AppPath }}/config/action"
+                                      data-tip="Restore this snapshot as a new version"
                                       hx-vals='{"action": "restore", "restore_version": {{ $h.version_id | toString | toJson }}}'
                                       hx-confirm="Restore the full configuration (RBAC and dynamic entries) from this snapshot? It is validated and written as a new version." hx-target="#config-content"
                                       hx-swap="innerHTML"
@@ -138,7 +140,7 @@
                                     {{ else }}
                                       disabled data-tip="requires config:update"
                                     {{ end }}>
-                                    restore
+                                    {{ template "icon" (dict "Name" "history" "Class" "w-3.5 h-3.5") }}
                                   </button>
                                 {{ end }}
                               </td>

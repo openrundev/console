@@ -112,14 +112,13 @@
                               {{ .user_id }}
                             </td>
                             <td class="text-right">
-                              <div class="inline-flex flex-col items-end sm:flex-row sm:items-center gap-1">
+                              <div class="inline-flex items-center gap-0.5">
                                 {{ $canWrite := index $.Data.Perms "builder:create" }}
                                 {{ if or (eq .status "detached") (eq .status "error") }}
                                   <button
-                                    class="btn btn-ghost btn-xs {{ if not $canWrite }}
-                                      tooltip tooltip-left
-                                    {{ end }}"
+                                    class="btn btn-xs btn-ghost btn-square tooltip tooltip-left"
                                     {{ if $canWrite }}
+                                      data-tip="Resume this session"
                                       hx-post="{{ $.AppPath }}/builder/resume?id={{ .id | urlquery }}"
                                       hx-target="#builder-rows"
                                       hx-disable="this"
@@ -128,14 +127,13 @@
                                       disabled data-tip="requires builder:create"
                                     {{ end }}
                                     aria-label="Resume session {{ .name }}">
-                                    Resume
+                                    {{ template "icon" (dict "Name" "play" "Class" "w-3.5 h-3.5") }}
                                   </button>
                                 {{ else if ne .status "published" }}
                                   <button
-                                    class="btn btn-ghost btn-xs {{ if not $canWrite }}
-                                      tooltip tooltip-left
-                                    {{ end }}"
+                                    class="btn btn-xs btn-ghost btn-square tooltip tooltip-left"
                                     {{ if $canWrite }}
+                                      data-tip="Stop the agent (the draft is kept)"
                                       hx-post="{{ $.AppPath }}/builder/stop?id={{ .id | urlquery }}"
                                       hx-target="#builder-rows"
                                       hx-disable="this"
@@ -144,14 +142,13 @@
                                       disabled data-tip="requires builder:create"
                                     {{ end }}
                                     aria-label="Stop session {{ .name }}">
-                                    Stop
+                                    {{ template "icon" (dict "Name" "square" "Class" "w-3.5 h-3.5") }}
                                   </button>
                                 {{ end }}
                                 <button
-                                  class="btn btn-ghost btn-xs text-error {{ if not $canWrite }}
-                                    tooltip tooltip-left
-                                  {{ end }}"
+                                  class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                   {{ if $canWrite }}
+                                    data-tip="Delete draft"
                                     hx-post="{{ $.AppPath }}/builder/delete?id={{ .id | urlquery }}"
                                     hx-confirm="Delete draft {{ .name }}? The workspace and preview app are removed. A published app stays live until unpublished."
                                     hx-target="#builder-rows"
@@ -161,7 +158,7 @@
                                     disabled data-tip="requires builder:create"
                                   {{ end }}
                                   aria-label="Delete session {{ .name }}">
-                                  Delete
+                                  {{ template "icon" (dict "Name" "trash" "Class" "w-3.5 h-3.5") }}
                                 </button>
                               </div>
                             </td>

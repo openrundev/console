@@ -105,6 +105,15 @@ button[hx-disable][disabled]::before,
   border-right-color: transparent;
   animation: btn-spin 0.5s linear infinite;
 }
+/* A square icon button has no room for the spinner beside its icon: the
+   spinner takes the icon's place, so the button keeps its size */
+button.btn-square[hx-disable][disabled] > svg {
+  display: none;
+}
+button.btn-square[hx-disable][disabled]::before {
+  width: 0.875rem;
+  height: 0.875rem;
+}
 @keyframes btn-spin {
   to {
     transform: rotate(360deg);

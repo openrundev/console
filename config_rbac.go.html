@@ -222,12 +222,13 @@
                                       class="text-right whitespace-nowrap w-32">
                                       <div
                                         class="inline-flex items-center gap-0.5">
-                                        {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/group") "QueryKey" "name" "QueryValue" .name "Label" "edit" "Class" "btn-xs btn-ghost" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit group " .name)) }}
+                                        {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/group") "QueryKey" "name" "QueryValue" .name "Icon" "pencil" "Class" "btn-xs btn-ghost btn-square" "Tip" "Edit group" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit group " .name)) }}
                                         <button
-                                          class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                          class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                           aria-label="Delete group {{ .name }}"
                                           {{ if $canEdit }}
                                             hx-post="{{ $.AppPath }}/config/rbac/action"
+                                            data-tip="Delete group"
                                             hx-vals='{"action": "delete_group", "name": {{ .name | toString | toJson }}, "draft_version": {{ $.Data.DraftVersion | toString | toJson }}}'
                                             hx-confirm="Delete group {{ .name }} from the staged config?"
                                             hx-target="#rbac-content"
@@ -237,7 +238,7 @@
                                           {{ else }}
                                             disabled data-tip="{{ $editTitle }}"
                                           {{ end }}>
-                                          delete
+                                          {{ template "icon" (dict "Name" "trash" "Class" "w-3.5 h-3.5") }}
                                         </button>
                                       </div>
                                     </td>
@@ -291,12 +292,13 @@
                                       class="text-right whitespace-nowrap w-32">
                                       <div
                                         class="inline-flex items-center gap-0.5">
-                                        {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/role") "QueryKey" "name" "QueryValue" .name "Label" "edit" "Class" "btn-xs btn-ghost" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit role " .name)) }}
+                                        {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/role") "QueryKey" "name" "QueryValue" .name "Icon" "pencil" "Class" "btn-xs btn-ghost btn-square" "Tip" "Edit role" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit role " .name)) }}
                                         <button
-                                          class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                          class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                           aria-label="Delete role {{ .name }}"
                                           {{ if $canEdit }}
                                             hx-post="{{ $.AppPath }}/config/rbac/action"
+                                            data-tip="Delete role"
                                             hx-vals='{"action": "delete_role", "name": {{ .name | toString | toJson }}, "draft_version": {{ $.Data.DraftVersion | toString | toJson }}}'
                                             hx-confirm="Delete role {{ .name }} from the staged config? Publish fails while grants still reference it." hx-target="#rbac-content"
                                             hx-swap="innerHTML"
@@ -305,7 +307,7 @@
                                           {{ else }}
                                             disabled data-tip="{{ $editTitle }}"
                                           {{ end }}>
-                                          delete
+                                          {{ template "icon" (dict "Name" "trash" "Class" "w-3.5 h-3.5") }}
                                         </button>
                                       </div>
                                     </td>
@@ -383,12 +385,13 @@
                                       class="text-right whitespace-nowrap w-32">
                                       <div
                                         class="inline-flex items-center gap-0.5">
-                                        {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/grant") "QueryKey" "index" "QueryValue" .index "Label" "edit" "Class" "btn-xs btn-ghost" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit grant " .description)) }}
+                                        {{ template "perm_link" (dict "Allowed" $canEdit "Href" (print $.AppPath "/config/rbac/grant") "QueryKey" "index" "QueryValue" .index "Icon" "pencil" "Class" "btn-xs btn-ghost btn-square" "Tip" "Edit grant" "DeniedTip" $editTitle "Pos" "tooltip-left" "AriaLabel" (print "Edit grant " .description)) }}
                                         <button
-                                          class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                          class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                           aria-label="Delete grant {{ .description }}"
                                           {{ if $canEdit }}
                                             hx-post="{{ $.AppPath }}/config/rbac/action"
+                                            data-tip="Delete grant"
                                             hx-vals='{"action": "delete_grant", "index": {{ .index | toString | toJson }}, "draft_version": {{ $.Data.DraftVersion | toString | toJson }}}'
                                             hx-confirm="Delete this grant from the staged config?"
                                             hx-target="#rbac-content"
@@ -398,7 +401,7 @@
                                           {{ else }}
                                             disabled data-tip="{{ $editTitle }}"
                                           {{ end }}>
-                                          delete
+                                          {{ template "icon" (dict "Name" "trash" "Class" "w-3.5 h-3.5") }}
                                         </button>
                                       </div>
                                     </td>

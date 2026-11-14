@@ -263,20 +263,23 @@
                                   {{ .url }}
                                   <button
                                     type="button"
-                                    class="btn btn-ghost btn-xs font-sans"
+                                    class="btn btn-ghost btn-xs btn-square font-sans tooltip tooltip-left"
+                                    data-tip="Copy the url"
                                     onclick="copyText(this, {{ .url }})"
                                     aria-label="Copy the MCP url of {{ .path }}">
-                                    copy
+                                    {{ template "icon" (dict "Name" "copy" "Class" "w-3.5 h-3.5") }}
                                   </button>
                                 {{ else }}
                                   <span class="text-base-content/70 font-sans">-</span>
                                 {{ end }}
                               </td>
-                              <td class="text-right whitespace-nowrap text-xs">
-                                <a href="{{ $.AppPath }}/actions?query={{ .path }}" class="link link-hover" aria-label="Actions of {{ .path }}">actions</a>
-                                {{ if .can_read }}
-                                  · <a href="{{ $.AppPath }}/apps/detail?path={{ .path }}" class="link link-hover" aria-label="App detail of {{ .path }}">detail</a>
-                                {{ end }}
+                              <td class="text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-0.5">
+                                  <a href="{{ $.AppPath }}/actions?query={{ .path }}" class="btn btn-xs btn-ghost btn-square tooltip tooltip-left" data-tip="Actions of this app" aria-label="Actions of {{ .path }}">{{ template "icon" (dict "Name" "zap" "Class" "w-3.5 h-3.5") }}</a>
+                                  {{ if .can_read }}
+                                    <a href="{{ $.AppPath }}/apps/detail?path={{ .path }}" class="btn btn-xs btn-ghost btn-square tooltip tooltip-left" data-tip="App detail" aria-label="App detail of {{ .path }}">{{ template "icon" (dict "Name" "info" "Class" "w-3.5 h-3.5") }}</a>
+                                  {{ end }}
+                                </div>
                               </td>
                             </tr>
                           {{ end }}

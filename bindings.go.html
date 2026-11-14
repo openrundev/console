@@ -200,7 +200,7 @@
                             <td class="text-right whitespace-nowrap">
                               <div class="inline-flex items-center gap-0.5">
                                 <button
-                                  class="btn btn-xs btn-ghost text-error tooltip tooltip-left"
+                                  class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                   aria-label="Delete service {{ .id }}"
                                   {{ if index $.Data.Perms "service:delete" }}
                                     data-tip="Delete service"
@@ -215,7 +215,7 @@
                                   {{ else }}
                                     disabled data-tip="requires service:delete"
                                   {{ end }}>
-                                  delete
+                                  {{ template "icon" (dict "Name" "trash" "Class" "w-3.5 h-3.5") }}
                                 </button>
                               </div>
                             </td>

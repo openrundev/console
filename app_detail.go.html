@@ -114,7 +114,7 @@
                   class="inline-flex items-center gap-0.5">
                   {{ if not .active }}
                     <button
-                      class="btn btn-xs btn-ghost text-primary tooltip tooltip-left"
+                      class="btn btn-xs btn-ghost btn-square text-primary tooltip tooltip-left"
                       aria-label="Switch {{ $ctx.Env }} to v{{ .version }}"
                       {{ if index $ctx.Perms "app:update" }}
                         data-tip="Make v{{ .version }} the active {{ $ctx.Env }} version"
@@ -128,15 +128,15 @@
                       {{ else }}
                         disabled data-tip="requires app:update"
                       {{ end }}>
-                      switch
+                      {{ template "icon" (dict "Name" "swap" "Class" "w-3.5 h-3.5") }}
                     </button>
                   {{ end }}
                   <a
                     href="{{ $ctx.AppPath }}/apps/detail?path={{ $ctx.Path }}&tab=files&v={{ $ctx.Env }}:{{ .version }}"
-                    class="btn btn-xs btn-ghost tooltip tooltip-left"
+                    class="btn btn-xs btn-ghost btn-square tooltip tooltip-left"
                     data-tip="View the files in this version"
                     aria-label="Files of {{ $ctx.Env }} v{{ .version }}">
-                    files <span aria-hidden="true">→</span>
+                    {{ template "icon" (dict "Name" "folder" "Class" "w-3.5 h-3.5") }}
                   </a>
                 </div>
               </td>
@@ -425,27 +425,27 @@
                   <td class="text-right whitespace-nowrap">
                     <div class="inline-flex items-center gap-0.5">
                       <button
-                        class="btn btn-xs btn-ghost text-primary tooltip tooltip-left"
+                        class="btn btn-xs btn-ghost btn-square text-primary tooltip tooltip-left"
                         data-tip="Show the output of this run"
                         aria-label="Logs of run {{ .id }}"
                         hx-get="{{ $.AppPath }}/apps/detail/jobs_logs?path={{ $path | urlquery }}&run={{ .id | urlquery }}"
                         hx-target="#job-logs"
                         hx-swap="innerHTML show:top showTarget:#job-logs"
                         hx-indicator="#page-progress">
-                        logs
+                        {{ template "icon" (dict "Name" "file-text" "Class" "w-3.5 h-3.5") }}
                       </button>
                       {{ if .container_id }}
                         <a
                           href="{{ $.AppPath }}/containers/detail?id={{ .container_id }}"
-                          class="btn btn-xs btn-ghost tooltip tooltip-left"
+                          class="btn btn-xs btn-ghost btn-square tooltip tooltip-left"
                           data-tip="Container of this run: stats and logs"
                           aria-label="Container of run {{ .id }}">
-                          container <span aria-hidden="true">→</span>
+                          {{ template "icon" (dict "Name" "box" "Class" "w-3.5 h-3.5") }}
                         </a>
                       {{ end }}
                       {{ if .active }}
                         <button
-                          class="btn btn-xs btn-ghost text-error tooltip tooltip-left"
+                          class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                           aria-label="Cancel run {{ .id }}"
                           {{ if index $.Data.Perms "app:update" }}
                             data-tip="Cancel this run"
@@ -459,7 +459,7 @@
                           {{ else }}
                             disabled data-tip="requires app:update"
                           {{ end }}>
-                          cancel
+                          {{ template "icon" (dict "Name" "x" "Class" "w-3.5 h-3.5") }}
                         </button>
                       {{ end }}
                     </div>
@@ -688,18 +688,18 @@
                     <div class="inline-flex items-center gap-0.5">
                       {{ if $hasDetail }}
                       <button
-                        class="btn btn-xs btn-ghost tooltip tooltip-left"
+                        class="btn btn-xs btn-ghost btn-square tooltip tooltip-left"
                         data-tip="Runs of this job"
                         aria-label="Runs of job {{ .name }}"
                         hx-get="{{ $.AppPath }}/apps/detail/jobs_runs?path={{ $path | urlquery }}&job={{ .name | urlquery }}"
                         hx-target="#job-runs"
                         hx-swap="innerHTML show:top showTarget:#job-runs"
                         hx-indicator="#page-progress">
-                        runs
+                        {{ template "icon" (dict "Name" "list" "Class" "w-3.5 h-3.5") }}
                       </button>
                       {{ end }}
                       <button
-                        class="btn btn-xs btn-ghost text-primary tooltip tooltip-left"
+                        class="btn btn-xs btn-ghost btn-square text-primary tooltip tooltip-left"
                         aria-label="Run job {{ .name }}"
                         data-run-job="{{ .name }}"
                         {{ if $canRun }}
@@ -710,7 +710,7 @@
                         {{ else }}
                           disabled data-tip="requires app:update"
                         {{ end }}>
-                        run
+                        {{ template "icon" (dict "Name" "play" "Class" "w-3.5 h-3.5") }}
                       </button>
                     </div>
                     {{ if $canRun }}

@@ -318,7 +318,7 @@
                                 {{ if ne .runtime "kubernetes" }}
                                   {{ if eq .state "running" }}
                                     <button
-                                      class="btn btn-xs btn-ghost text-error tooltip tooltip-left"
+                                      class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                       aria-label="Stop container {{ .name }}"
                                       {{ if and (index $.Data.Perms "feature:updates") (or (index $.Data.Perms "container:manage") (index $.Data.Perms "admin")) }}
                                         data-tip="Stop container"
@@ -335,7 +335,7 @@
                                       {{ else }}
                                         disabled data-tip="requires the container:manage or admin permission"
                                       {{ end }}>
-                                      stop
+                                      {{ template "icon" (dict "Name" "square" "Class" "w-3.5 h-3.5") }}
                                     </button>
                                   {{ else if .job }}
                                     {{/* A finished job container is not restarted:
@@ -343,14 +343,14 @@
                                       its run record. Rerun the job from the app */}}
                                     <a
                                       href="{{ $.AppPath }}/apps/detail?path={{ .app_path }}&tab=jobs&run={{ .job_run }}"
-                                      class="btn btn-xs btn-ghost tooltip tooltip-left"
+                                      class="btn btn-xs btn-ghost btn-square tooltip tooltip-left"
                                       data-tip="This run on the app's Jobs tab"
                                       aria-label="Job run {{ .job_run }} of {{ .app_path }}">
-                                      run <span aria-hidden="true">→</span>
+                                      {{ template "icon" (dict "Name" "list" "Class" "w-3.5 h-3.5") }}
                                     </a>
                                   {{ else }}
                                     <button
-                                      class="btn btn-xs btn-ghost text-primary tooltip tooltip-left"
+                                      class="btn btn-xs btn-ghost btn-square text-primary tooltip tooltip-left"
                                       aria-label="Start container {{ .name }}"
                                       {{ if and (index $.Data.Perms "feature:updates") (or (index $.Data.Perms "container:manage") (index $.Data.Perms "admin")) }}
                                         data-tip="Start container"
@@ -366,7 +366,7 @@
                                       {{ else }}
                                         disabled data-tip="requires the container:manage or admin permission"
                                       {{ end }}>
-                                      start
+                                      {{ template "icon" (dict "Name" "play" "Class" "w-3.5 h-3.5") }}
                                     </button>
                                   {{ end }}
                                 {{ end }}

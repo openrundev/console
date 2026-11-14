@@ -1014,6 +1014,22 @@ function writeClipboard(text) {
 // app detail MCP url, the MCP page commands)
 function copyText(button, text) {
 	writeClipboard(text).then(() => {
+		// An icon button has no label to swap: its tooltip says "Copied"
+		// (and is held open) instead
+		if (button.querySelector('svg')) {
+			if (button.dataset.copyTip === undefined) {
+				button.dataset.copyTip = button.dataset.tip || '';
+			}
+			button.dataset.tip = 'Copied';
+			button.classList.add('tooltip', 'tooltip-open');
+			clearTimeout(button.copyTimer);
+			button.copyTimer = setTimeout(() => {
+				button.dataset.tip = button.dataset.copyTip;
+				delete button.dataset.copyTip;
+				button.classList.remove('tooltip-open');
+			}, 1200);
+			return;
+		}
 		// The label is remembered once: a second click during the flash
 		// would otherwise capture "Copied" as the label to restore
 		if (button.dataset.copyLabel === undefined) {

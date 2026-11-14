@@ -420,10 +420,23 @@ a.tooltip.btn-disabled,
    boxes never contribute to scrollable overflow - and let the show
    states (mirroring daisyui's) restore the normal absolute placement.
    The opacity transitions (and the sidebar show delay) are unaffected. */
-.tooltip:not(:hover):not(.tooltip-open):not(:has(:focus-visible)) > .tooltip-content,
-.tooltip[data-tip]:not(:hover):not(.tooltip-open):not(:has(:focus-visible)):not([hx-disable][disabled])::before,
-.tooltip:not(:hover):not(.tooltip-open):not(:has(:focus-visible))::after {
+.tooltip:not(:hover):not(.tooltip-open):not(:has(:focus-visible)):not(:focus-visible) > .tooltip-content,
+.tooltip[data-tip]:not(:hover):not(.tooltip-open):not(:has(:focus-visible)):not(:focus-visible):not([hx-disable][disabled])::before,
+.tooltip:not(:hover):not(.tooltip-open):not(:has(:focus-visible)):not(:focus-visible)::after {
   position: fixed;
+}
+
+/* Keyboard focus on the tooltip host itself shows the bubble. daisyui
+   opens on :hover or :has(:focus-visible), which matches a focused
+   DESCENDANT only: a button or link that carries .tooltip itself (every
+   icon action in a table row) showed nothing when tabbed to, leaving an
+   icon without a visible name. Mirrors daisyui's show state; the parking
+   rule above and the stacking rule below list the same state */
+.tooltip:is([data-tip]:not([data-tip=""]), :has(.tooltip-content:not(:empty))):focus-visible > .tooltip-content,
+.tooltip[data-tip]:not([data-tip=""]):focus-visible::before,
+.tooltip:is([data-tip]:not([data-tip=""]), :has(.tooltip-content:not(:empty))):focus-visible::after {
+  opacity: 1;
+  --tt-pos: 0rem;
 }
 
 /* In-flight spinner on tooltip buttons. The spinner (style.css
@@ -532,7 +545,8 @@ builder-chat .bc-tool-title {
    cannot mask dropdown/menu layers at rest */
 .tooltip:hover,
 .tooltip.tooltip-open,
-.tooltip:has(:focus-visible) {
+.tooltip:has(:focus-visible),
+.tooltip:focus-visible {
   z-index: 30;
 }
 /* Bottom bubble anchored to the host's LEFT edge instead of centered: for

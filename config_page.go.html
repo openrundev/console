@@ -132,17 +132,18 @@
                             <td class="text-right whitespace-nowrap sm:w-40">
                               <div class="inline-flex items-center gap-0.5">
                                 <a
-                                  class="btn btn-xs btn-ghost {{ if not $canEdit }}btn-disabled tooltip tooltip-left{{ end }}"
-                                  {{ if $canEdit }}href="{{ $.AppPath }}/config/entry?section={{ $section }}&name={{ .name }}"{{ else }}data-tip="requires config:update" aria-disabled="true" tabindex="-1"{{ end }}
+                                  class="btn btn-xs btn-ghost btn-square tooltip tooltip-left {{ if not $canEdit }}btn-disabled{{ end }}"
+                                  {{ if $canEdit }}href="{{ $.AppPath }}/config/entry?section={{ $section }}&name={{ .name }}" data-tip="{{ if eq .source "static" }}Override this openrun.toml entry{{ else }}Edit entry{{ end }}"{{ else }}data-tip="requires config:update" aria-disabled="true" tabindex="-1"{{ end }}
                                   aria-label="{{ if eq .source "static" }}Override{{ else }}Edit{{ end }} {{ $section }} entry {{ .name }}"
-                                  >{{ if eq .source "static" }}override{{ else }}edit{{ end }}</a
+                                  >{{ template "icon" (dict "Name" "pencil" "Class" "w-3.5 h-3.5") }}</a
                                 >
                                 {{ if ne .source "static" }}
                                   <button
-                                    class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                    class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                     aria-label="Delete {{ $section }} entry {{ .name }}"
                                     {{ if $canEdit }}
                                       hx-post="{{ $actionPath }}"
+                                      data-tip="Delete entry"
                                       hx-vals='{"action": "delete_entry", "section": {{ $section | toString | toJson }}, "name": {{ .name | toString | toJson }}, "version_id": {{ $.Data.VersionId | toString | toJson }}}'
                                       hx-confirm="Delete the dynamic entry {{ .name }}? The change is live immediately{{ if .overrides }} and the static entry from openrun.toml becomes active again{{ end }}."
                                       hx-target="#page-content"
@@ -152,7 +153,7 @@
                                     {{ else }}
                                       disabled data-tip="requires config:update"
                                     {{ end }}>
-                                    delete
+                                    {{ template "icon" (dict "Name" "trash" "Class" "w-3.5 h-3.5") }}
                                   </button>
                                 {{ end }}
                               </div>
@@ -201,10 +202,11 @@
                               <td class="font-mono text-xs">{{ .value }}</td>
                               <td class="text-right whitespace-nowrap w-24">
                                 <button
-                                  class="btn btn-xs btn-ghost text-error {{ if not ($canEdit) }}tooltip tooltip-left{{ end }}"
+                                  class="btn btn-xs btn-ghost btn-square text-error tooltip tooltip-left"
                                   aria-label="Remove {{ $kv.section }} key {{ .key }}"
                                   {{ if $canEdit }}
                                     hx-post="{{ $actionPath }}"
+                                    data-tip="Remove override"
                                     hx-vals='{"action": "kv_delete", "kv_section": {{ $kv.section | toString | toJson }}, "key": {{ .key | toString | toJson }}, "version_id": {{ $.Data.VersionId | toString | toJson }}}'
                                     hx-confirm="Remove the {{ $kv.section }} override {{ .key }}? Apps revert to the openrun.toml value on their next reload."
                                     hx-target="#page-content"
@@ -214,7 +216,7 @@
                                   {{ else }}
                                     disabled data-tip="requires config:update"
                                   {{ end }}>
-                                  delete
+                                  {{ template "icon" (dict "Name" "trash" "Class" "w-3.5 h-3.5") }}
                                 </button>
                               </td>
                             </tr>
