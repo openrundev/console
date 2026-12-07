@@ -5705,6 +5705,15 @@ def url_origin(url):
     return url_split(url)[0]
 
 
+def url_hostname(url):
+    # host name of a url, lower-cased, without the scheme and the port
+    # (an IPv6 literal keeps its brackets)
+    host = url_origin(url).split("//", 1)[-1]
+    if not host.endswith("]") and ":" in host:
+        host = host.rsplit(":", 1)[0]
+    return host
+
+
 def action_open_data(req):
     # Viewer page (/actions/open?path=&action=[&run=]): the action's form
     # UI (or one run's page) framed inside the console. A prod app on the
@@ -5712,9 +5721,18 @@ def action_open_data(req):
     # console's own origin: the frame is same-origin whatever host the user
     # typed, and the browser sends the app's session cookie. An app on its
     # own domain, and a staging instance (?stage=1; served on the stage
-    # subdomain), is framed only when that is the console's origin: the
+    # subdomain), is framed only when that is the console's host: the
     # app's X-Frame-Options: SAMEORIGIN blocks the frame otherwise and its
-    # Lax session cookie would not be sent, so the page offers a new tab
+    # Lax session cookie would not be sent, so the page offers a new tab.
+    #
+    # The framed url is the app's path with no origin, which the browser
+    # resolves against the console page. The server does not know the
+    # browser's origin: behind a TLS terminating proxy the request url
+    # (req.AppUrl) and the listener url (GetAppUrl) carry the internal http
+    # scheme and port, and an http frame in an https page is blocked as
+    # mixed content. Same host is decided on the host name alone for the
+    # same reason; the server routes by host name, so an app whose domain is
+    # the console's host is served on the origin the console was loaded from
     path = utils.query_param(req, "path")
     selector = utils.query_param(req, "action")
     run_id = utils.query_param(req, "run")
@@ -5752,17 +5770,15 @@ def action_open_data(req):
             data["Error"] = "invalid run id"
             return data
         url = url + "/runs/" + run_id
-    console_origin = url_origin(req.AppUrl)
-    app_origin, app_rest = url_split(url)
+    app_rest = url_split(url)[1] or "/"
     if ":" not in path and not stage:
         # A default-domain prod app: served on every host, framed through
         # the console's own origin
-        url = console_origin + app_rest
         data["SameOrigin"] = True
     else:
         # Its own domain, or the staging instance (served on the stage
         # subdomain of its domain): framed only when that is the console's
-        # origin
-        data["SameOrigin"] = app_origin == console_origin
-    data["Url"] = url
+        # host
+        data["SameOrigin"] = url_hostname(url) == url_hostname(req.AppUrl)
+    data["Url"] = app_rest if data["SameOrigin"] else url
     return data
